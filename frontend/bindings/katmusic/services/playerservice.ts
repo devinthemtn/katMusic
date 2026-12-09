@@ -48,6 +48,13 @@ export function Enqueue(paths: string[] | null): $CancellablePromise<void> {
 }
 
 /**
+ * EnqueueTracks appends already-known tracks to the queue.
+ */
+export function EnqueueTracks(tracks: queue$0.Track[] | null): $CancellablePromise<void> {
+    return $Call.ByID(2579413777, tracks);
+}
+
+/**
  * GetNowPlaying returns the current status and track.
  */
 export function GetNowPlaying(): $CancellablePromise<$models.NowPlaying> {
@@ -88,6 +95,14 @@ export function Next(): $CancellablePromise<void> {
  */
 export function PlayPaths(paths: string[] | null, start: number): $CancellablePromise<void> {
     return $Call.ByID(1762693097, paths, start);
+}
+
+/**
+ * PlayTracks replaces the queue with already-known tracks (e.g. from the
+ * library) and plays tracks[start].
+ */
+export function PlayTracks(tracks: queue$0.Track[] | null, start: number): $CancellablePromise<void> {
+    return $Call.ByID(4070751663, tracks, start);
 }
 
 /**

@@ -1,0 +1,41 @@
+<script lang="ts">
+  import { PlayerService } from "../../../bindings/katmusic/services";
+  import Icon from "../Icon.svelte";
+  import TrackList from "../TrackList.svelte";
+  import ViewHeader from "../ViewHeader.svelte";
+  import { call, fmtTime, player } from "../player.svelte";
+
+  const tracks = $derived(player.queue.tracks ?? []);
+  const total = $derived(tracks.reduce((s, t) => s + (t.duration || 0), 0));
+</script>
+
+<ViewHeader title="Now playing" subtitle={tracks.length ? `${tracks.length} tracks${total ? " · " + fmtTime(total) : ""}` : ""}>
+  {#snippet actions()}
+    <button class="btn" onclick={() => call(PlayerService.ChooseAndPlay(true))}>
+      <Icon name="file" size={16} /> Add files
+    </button>
+    <button class="btn" onclick={() => call(PlayerService.ChooseFolderAndPlay(true))}>
+      <Icon name="folder" size={16} /> Add folder
+    </button>
+    <button class="icon-btn" title="Clear queue" disabled={!tracks.length} onclick={() => call(PlayerService.ClearQueue())}>
+      <Icon name="clear" size={18} />
+    </button>
+  {/snippet}
+</ViewHeader>
+
+<div class="body" data-file-drop-target>
+  {#if tracks.length === 0}
+    <div class="empty">
+      <Icon name="queue" size={44} />
+      <p>The queue is empty.</p>
+      <p class="hint">Play something from your library, or drop files and folders here.</p>
+    </div>
+  {:else}
+    <TrackList
+      {tracks}
+      current={player.queue.current}
+      onplay={(i) => call(PlayerService.JumpTo(i))}
+      onremove={(i) => call(PlayerService.RemoveAt(i))}
+    />
+  {/if}
+</div>

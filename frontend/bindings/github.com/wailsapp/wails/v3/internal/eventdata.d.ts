@@ -7,6 +7,9 @@ import type { Events } from "@wailsio/runtime";
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import type * as library$0 from "../../../../../katmusic/internal/library/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import type * as queue$0 from "../../../../../katmusic/internal/queue/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -15,6 +18,8 @@ import type * as services$0 from "../../../../../katmusic/services/models.js";
 declare module "@wailsio/runtime" {
     namespace Events {
         interface CustomEvents {
+            "library:changed": void;
+            "library:scan": library$0.Progress;
             "player:error": string;
             "player:position": services$0.Position;
             "player:status": services$0.NowPlaying;

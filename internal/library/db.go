@@ -1,0 +1,83 @@
+// Package library keeps an index of the user's music folders in SQLite:
+// scanning, watching for changes and querying tracks, artists and albums.
+package library
+
+import (
+	"database/sql"
+	"fmt"
+
+	_ "modernc.org/sqlite"
+)
+
+// migrations are applied in order; PRAGMA user_version records how many ran.
+var migrations = []string{
+	// 1: folders and tracks
+	`CREATE TABLE folders (
+		id   INTEGER PRIMARY KEY,
+		path TEXT NOT NULL UNIQUE
+	);
+	CREATE TABLE tracks (
+		id           INTEGER PRIMARY KEY,
+		path         TEXT NOT NULL UNIQUE,
+		folder_id    INTEGER NOT NULL REFERENCES folders(id) ON DELETE CASCADE,
+		title        TEXT NOT NULL DEFAULT '',
+		artist       TEXT NOT NULL DEFAULT '',
+		album        TEXT NOT NULL DEFAULT '',
+		album_artist TEXT NOT NULL DEFAULT '',
+		genre        TEXT NOT NULL DEFAULT '',
+		year         INTEGER NOT NULL DEFAULT 0,
+		track_no     INTEGER NOT NULL DEFAULT 0,
+		disc_no      INTEGER NOT NULL DEFAULT 0,
+		duration     REAL NOT NULL DEFAULT 0,
+		mtime        INTEGER NOT NULL DEFAULT 0,
+		size         INTEGER NOT NULL DEFAULT 0,
+		added_at     INTEGER NOT NULL DEFAULT (unixepoch())
+	);
+	CREATE INDEX tracks_folder ON tracks(folder_id);
+	CREATE INDEX tracks_artist ON tracks(artist COLLATE NOCASE);
+	CREATE INDEX tracks_album ON tracks(album_artist COLLATE NOCASE, album COLLATE NOCASE);`,
+}
+
+// Open opens (creating if needed) the library database at path and migrates it.
+func Open(path string) (*sql.DB, error) {
+	// A plain path (not a file: URI) so Windows drive letters work as-is.
+	dsn := path +
+		"?_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)&_pragma=synchronous(NORMAL)"
+	db, err := sql.Open("sqlite", dsn)
+	if err != nil {
+		return nil, err
+	}
+	// One writer at a time; SQLite serialises writes anyway and this avoids
+	// SQLITE_BUSY between the scanner and the watcher.
+	db.SetMaxOpenConns(1)
+	if err := migrate(db); err != nil {
+		db.Close()
+		return nil, err
+	}
+	return db, nil
+}
+
+func migrate(db *sql.DB) error {
+	var version int
+	if err := db.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
+		return err
+	}
+	for i := version; i < len(migrations); i++ {
+		tx, err := db.Begin()
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec(migrations[i]); err != nil {
+			tx.Rollback()
+			return fmt.Errorf("migration %d: %w", i+1, err)
+		}
+		if _, err := tx.Exec(fmt.Sprintf("PRAGMA user_version = %d", i+1)); err != nil {
+			tx.Rollback()
+			return err
+		}
+		if err := tx.Commit(); err != nil {
+			return err
+		}
+	}
+	return nil
+}

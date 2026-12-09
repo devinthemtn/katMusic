@@ -33,14 +33,13 @@ type Session struct {
 
 // Config is the whole settings file.
 type Config struct {
-	Volume      float64  `json:"volume"`
-	MainWindow  Rect     `json:"mainWindow"`
-	MiniWindow  Rect     `json:"miniWindow"`
-	MiniOnTop   bool     `json:"miniOnTop"`
-	StartInMini bool     `json:"startInMini"`
-	Theme       string   `json:"theme"`
-	Folders     []string `json:"folders"`
-	Session     Session  `json:"session"`
+	Volume      float64 `json:"volume"`
+	MainWindow  Rect    `json:"mainWindow"`
+	MiniWindow  Rect    `json:"miniWindow"`
+	MiniOnTop   bool    `json:"miniOnTop"`
+	StartInMini bool    `json:"startInMini"`
+	Theme       string  `json:"theme"`
+	Session     Session `json:"session"`
 }
 
 // Default returns the settings for a first run.

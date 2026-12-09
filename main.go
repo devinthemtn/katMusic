@@ -32,6 +32,8 @@ func main() {
 
 	playerSvc := services.NewPlayerService(cfg)
 	uiSvc := services.NewUIService(cfg)
+	libSvc := services.NewLibraryService(dir)
+	playerSvc.OnDuration = services.RecordDuration(libSvc)
 
 	app := application.New(application.Options{
 		Name:        "katMusic",
@@ -39,6 +41,7 @@ func main() {
 		Services: []application.Service{
 			application.NewService(playerSvc),
 			application.NewService(uiSvc),
+			application.NewService(libSvc),
 		},
 		Assets: application.AssetOptions{
 			Handler:    application.AssetFileServerFS(assets),

@@ -1,0 +1,76 @@
+<script lang="ts">
+  import { LibraryService } from "../../../bindings/katmusic/services";
+  import type { Album, Track } from "../../../bindings/katmusic/internal/library/models";
+  import AlbumCard from "../AlbumCard.svelte";
+  import Icon from "../Icon.svelte";
+  import TrackList from "../TrackList.svelte";
+  import ViewHeader from "../ViewHeader.svelte";
+  import { back, enqueue, lib, playFrom } from "../library.svelte";
+
+  let { name }: { name: string } = $props();
+  let albums = $state<Album[]>([]);
+  let tracks = $state<Track[]>([]);
+
+  $effect(() => {
+    lib.version;
+    const n = name;
+    let cancelled = false;
+    Promise.all([LibraryService.Albums(n), LibraryService.ArtistTracks(n)]).then(([a, t]) => {
+      if (cancelled) return;
+      albums = a ?? [];
+      tracks = t ?? [];
+    });
+    return () => {
+      cancelled = true;
+    };
+  });
+</script>
+
+<ViewHeader
+  title={name || "Unknown artist"}
+  subtitle="{albums.length} {albums.length === 1 ? 'album' : 'albums'} · {tracks.length} tracks"
+  onback={back}
+>
+  {#snippet actions()}
+    <button class="btn" disabled={!tracks.length} onclick={() => playFrom(tracks, 0)}><Icon name="play" size={16} /> Play</button>
+    <button class="icon-btn" title="Add all to queue" disabled={!tracks.length} onclick={() => enqueue(tracks)}><Icon name="queueAdd" size={18} /></button>
+  {/snippet}
+</ViewHeader>
+
+<div class="split">
+  {#if albums.length > 1}
+    <div class="strip">
+      {#each albums as album (album.title)}
+        <div class="cell"><AlbumCard {album} /></div>
+      {/each}
+    </div>
+  {/if}
+  <div class="tracks">
+    <TrackList {tracks} onplay={(i) => playFrom(tracks, i)} onenqueue={(i) => enqueue([tracks[i]])} />
+  </div>
+</div>
+
+<style>
+  .split {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .strip {
+    flex: none;
+    display: flex;
+    gap: 4px;
+    overflow-x: auto;
+    padding: 0 12px 8px;
+  }
+  .cell {
+    width: 150px;
+    flex: none;
+  }
+  .tracks {
+    flex: 1;
+    min-height: 0;
+    border-top: 1px solid var(--border);
+  }
+</style>

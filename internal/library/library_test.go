@@ -1,0 +1,217 @@
+package library
+
+import (
+	"bytes"
+	"context"
+	"encoding/binary"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+)
+
+// writeMP3 writes a file with a minimal ID3v2.3 tag followed by filler bytes.
+func writeMP3(t *testing.T, path string, tags map[string]string) {
+	t.Helper()
+	var frames bytes.Buffer
+	for id, val := range tags {
+		body := append([]byte{0}, val...) // encoding 0 = ISO-8859-1
+		frames.WriteString(id)
+		binary.Write(&frames, binary.BigEndian, uint32(len(body)))
+		frames.Write([]byte{0, 0})
+		frames.Write(body)
+	}
+	n := frames.Len()
+	// tag size is a 28-bit "syncsafe" integer
+	size := []byte{byte(n >> 21 & 0x7f), byte(n >> 14 & 0x7f), byte(n >> 7 & 0x7f), byte(n & 0x7f)}
+	var b bytes.Buffer
+	b.WriteString("ID3")
+	b.Write([]byte{3, 0, 0})
+	b.Write(size)
+	b.Write(frames.Bytes())
+	b.Write(make([]byte, 128))
+	os.MkdirAll(filepath.Dir(path), 0o755)
+	if err := os.WriteFile(path, b.Bytes(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func song(title, artist, album, track string) map[string]string {
+	return map[string]string{"TIT2": title, "TPE1": artist, "TALB": album, "TRCK": track}
+}
+
+func newLib(t *testing.T) *Library {
+	t.Helper()
+	db, err := Open(filepath.Join(t.TempDir(), "lib.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	l := New(db)
+	t.Cleanup(func() { l.Close() })
+	return l
+}
+
+func TestScanIndexesTagsAndSkipsUnchanged(t *testing.T) {
+	ctx := context.Background()
+	music := t.TempDir()
+	writeMP3(t, filepath.Join(music, "A/Alb/02.mp3"), song("Second", "Artist A", "Alb", "2"))
+	writeMP3(t, filepath.Join(music, "A/Alb/01.mp3"), song("First", "Artist A", "Alb", "1"))
+	writeMP3(t, filepath.Join(music, "B/x.mp3"), song("Other", "Band B", "Live", "1"))
+	os.WriteFile(filepath.Join(music, "B/notes.txt"), []byte("hi"), 0o644)
+	os.MkdirAll(filepath.Join(music, ".hidden"), 0o755)
+	writeMP3(t, filepath.Join(music, ".hidden/h.mp3"), song("Hidden", "H", "H", "1"))
+
+	l := newLib(t)
+	if err := l.AddFolder(music); err != nil {
+		t.Fatal(err)
+	}
+	var last Progress
+	if err := l.Scan(ctx, func(p Progress) { last = p }); err != nil {
+		t.Fatal(err)
+	}
+	if last.Running || last.Found != 3 || last.Total != 3 || last.Done != 3 {
+		t.Fatalf("progress %+v", last)
+	}
+
+	tracks, _ := l.Tracks(ctx, "")
+	if len(tracks) != 3 {
+		t.Fatalf("got %d tracks", len(tracks))
+	}
+	// album order: Artist A/Alb track 1, track 2, then Band B
+	if tracks[0].Title != "First" || tracks[1].Title != "Second" || tracks[2].Artist != "Band B" {
+		t.Fatalf("order: %+v", tracks)
+	}
+
+	// second scan: nothing to re-read
+	l.Scan(ctx, func(p Progress) { last = p })
+	if last.Total != 0 {
+		t.Fatalf("rescan re-read %d files", last.Total)
+	}
+
+	// change one file, delete another
+	later := time.Now().Add(2 * time.Second)
+	writeMP3(t, filepath.Join(music, "B/x.mp3"), song("Renamed", "Band B", "Live", "1"))
+	os.Chtimes(filepath.Join(music, "B/x.mp3"), later, later)
+	os.Remove(filepath.Join(music, "A/Alb/02.mp3"))
+	l.Scan(ctx, func(p Progress) { last = p })
+	if last.Total != 1 || last.Removed != 1 {
+		t.Fatalf("progress after change %+v", last)
+	}
+	tracks, _ = l.Tracks(ctx, "renamed")
+	if len(tracks) != 1 {
+		t.Fatalf("search after change: %+v", tracks)
+	}
+}
+
+func TestQueries(t *testing.T) {
+	ctx := context.Background()
+	music := t.TempDir()
+	writeMP3(t, filepath.Join(music, "1.mp3"), song("Song One", "Alpha", "First Album", "1"))
+	writeMP3(t, filepath.Join(music, "2.mp3"), song("Song Two", "Alpha", "First Album", "2"))
+	writeMP3(t, filepath.Join(music, "3.mp3"), song("100% Pure", "Beta", "Second", "1"))
+	l := newLib(t)
+	l.AddFolder(music)
+	l.Scan(ctx, nil)
+
+	artists, _ := l.Artists(ctx)
+	if len(artists) != 2 || artists[0].Name != "Alpha" || artists[0].Tracks != 2 || artists[0].Albums != 1 {
+		t.Fatalf("artists %+v", artists)
+	}
+	albums, _ := l.Albums(ctx, "")
+	if len(albums) != 2 || albums[0].Title != "First Album" || albums[0].Tracks != 2 || albums[0].ArtPath == "" {
+		t.Fatalf("albums %+v", albums)
+	}
+	if a, _ := l.Albums(ctx, "beta"); len(a) != 1 || a[0].Title != "Second" {
+		t.Fatalf("albums by artist %+v", a)
+	}
+	if tr, _ := l.AlbumTracks(ctx, "Alpha", "First Album"); len(tr) != 2 || tr[0].TrackNo != 1 {
+		t.Fatalf("album tracks %+v", tr)
+	}
+	if tr, _ := l.ArtistTracks(ctx, "alpha"); len(tr) != 2 {
+		t.Fatalf("artist tracks %+v", tr)
+	}
+	// every word must match somewhere; % is literal
+	if tr, _ := l.Tracks(ctx, "alpha two"); len(tr) != 1 || tr[0].Title != "Song Two" {
+		t.Fatalf("search %+v", tr)
+	}
+	if tr, _ := l.Tracks(ctx, "100%"); len(tr) != 1 {
+		t.Fatalf("literal %% search %+v", tr)
+	}
+	if tr, _ := l.Tracks(ctx, "%"); len(tr) != 1 {
+		t.Fatalf("%% alone should only match the literal: %+v", tr)
+	}
+	l.SetDuration(filepath.Join(music, "1.mp3"), 123.4)
+	if tr, _ := l.Tracks(ctx, "one"); tr[0].Duration != 123.4 {
+		t.Fatalf("duration %+v", tr)
+	}
+}
+
+func TestNestedFoldersAndRemove(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+	sub := filepath.Join(root, "sub")
+	writeMP3(t, filepath.Join(sub, "a.mp3"), song("A", "X", "Y", "1"))
+	writeMP3(t, filepath.Join(root, "b.mp3"), song("B", "X", "Y", "2"))
+	// a sibling whose name shares the prefix must not be treated as inside root
+	writeMP3(t, root+"2/c.mp3", song("C", "X", "Y", "3"))
+	t.Cleanup(func() { os.RemoveAll(root + "2") })
+
+	l := newLib(t)
+	l.AddFolder(sub)
+	l.Scan(ctx, nil)
+	l.AddFolder(root) // absorbs sub
+	l.AddFolder(sub)  // already covered: no-op
+	l.AddFolder(root + "2")
+	if f, _ := l.Folders(); len(f) != 2 {
+		t.Fatalf("folders %v", f)
+	}
+	l.Scan(ctx, nil)
+	if n, _ := l.Count(); n != 3 {
+		t.Fatalf("count %d", n)
+	}
+	l.RemoveFolder(root)
+	if n, _ := l.Count(); n != 1 {
+		t.Fatalf("count after remove %d (prefix sibling must survive)", n)
+	}
+}
+
+func TestWatcherPicksUpChanges(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	music := t.TempDir()
+	l := newLib(t)
+	l.AddFolder(music)
+	changed := make(chan struct{}, 10)
+	w, err := l.Watch(ctx, func() { changed <- struct{}{} })
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer w.Close()
+
+	wait := func(want int) {
+		t.Helper()
+		select {
+		case <-changed:
+		case <-time.After(5 * time.Second):
+			t.Fatal("watcher did not report a change")
+		}
+		if n, _ := l.Count(); n != want {
+			t.Fatalf("count %d, want %d", n, want)
+		}
+	}
+
+	writeMP3(t, filepath.Join(music, "new.mp3"), song("New", "N", "N", "1"))
+	wait(1)
+
+	// a whole new folder with files
+	tmp := t.TempDir()
+	writeMP3(t, filepath.Join(tmp, "album/1.mp3"), song("One", "N", "M", "1"))
+	writeMP3(t, filepath.Join(tmp, "album/2.mp3"), song("Two", "N", "M", "2"))
+	if err := os.Rename(filepath.Join(tmp, "album"), filepath.Join(music, "album")); err != nil {
+		t.Fatal(err)
+	}
+	wait(3)
+
+	os.RemoveAll(filepath.Join(music, "album"))
+	wait(1)
+}

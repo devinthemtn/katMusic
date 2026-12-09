@@ -38,6 +38,10 @@ type PlayerService struct {
 	cfg *config.Store
 	q   *queue.Queue
 	p   *player.Player
+
+	// OnDuration, if set, is told each track's length once mpv knows it.
+	OnDuration func(path string, d float64)
+	lastDur    string // path whose duration was last reported
 }
 
 // NewPlayerService creates the service. mpv starts in ServiceStartup.
@@ -49,8 +53,12 @@ func NewPlayerService(cfg *config.Store) *PlayerService {
 func (s *PlayerService) ServiceStartup(ctx context.Context, _ application.ServiceOptions) error {
 	p, err := player.New(player.Callbacks{
 		OnStatus: func(st player.Status) {
-			if !st.Idle && st.Path != "" {
+			if !st.Idle && st.Path != "" && st.Duration > 0 {
 				s.q.UpdateDuration(st.Path, st.Duration)
+				if s.OnDuration != nil && s.lastDur != st.Path {
+					s.lastDur = st.Path
+					s.OnDuration(st.Path, st.Duration)
+				}
 			}
 			emit(EventStatus, s.nowPlaying(st))
 		},
@@ -145,6 +153,30 @@ func (s *PlayerService) Enqueue(paths []string) error {
 	tracks := make([]queue.Track, len(files))
 	for i, f := range files {
 		tracks[i] = meta.Track(f)
+	}
+	wasEmpty := s.q.Append(tracks...)
+	s.queueChanged()
+	if wasEmpty {
+		return s.playCurrent()
+	}
+	return nil
+}
+
+// PlayTracks replaces the queue with already-known tracks (e.g. from the
+// library) and plays tracks[start].
+func (s *PlayerService) PlayTracks(tracks []queue.Track, start int) error {
+	if len(tracks) == 0 {
+		return nil
+	}
+	s.q.Set(tracks, max(0, min(start, len(tracks)-1)))
+	s.queueChanged()
+	return s.playCurrent()
+}
+
+// EnqueueTracks appends already-known tracks to the queue.
+func (s *PlayerService) EnqueueTracks(tracks []queue.Track) error {
+	if len(tracks) == 0 {
+		return nil
 	}
 	wasEmpty := s.q.Append(tracks...)
 	s.queueChanged()

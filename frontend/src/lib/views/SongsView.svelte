@@ -1,0 +1,59 @@
+<script lang="ts">
+  import { LibraryService, PlayerService } from "../../../bindings/katmusic/services";
+  import type { Track } from "../../../bindings/katmusic/internal/library/models";
+  import Icon from "../Icon.svelte";
+  import TrackList from "../TrackList.svelte";
+  import ViewHeader from "../ViewHeader.svelte";
+  import { enqueue, go, lib, playFrom } from "../library.svelte";
+  import { call } from "../player.svelte";
+
+  let tracks = $state<Track[]>([]);
+  let loaded = $state(false);
+
+  $effect(() => {
+    const q = lib.search;
+    lib.version;
+    let cancelled = false;
+    const t = setTimeout(() => {
+      LibraryService.Tracks(q).then((r) => {
+        if (!cancelled) {
+          tracks = r ?? [];
+          loaded = true;
+        }
+      });
+    }, 120);
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+    };
+  });
+
+  function shuffleAll() {
+    if (!tracks.length) return;
+    call(PlayerService.SetShuffle(true));
+    playFrom(tracks, Math.floor(Math.random() * tracks.length));
+  }
+</script>
+
+<ViewHeader title="Songs" subtitle={loaded ? `${tracks.length.toLocaleString()} ${lib.search ? "matching" : "tracks"}` : ""} search>
+  {#snippet actions()}
+    <button class="btn" disabled={!tracks.length} onclick={() => playFrom(tracks, 0)}><Icon name="play" size={16} /> Play all</button>
+    <button class="icon-btn" title="Shuffle all" disabled={!tracks.length} onclick={shuffleAll}><Icon name="shuffle" size={18} /></button>
+  {/snippet}
+</ViewHeader>
+
+<div class="body">
+  {#if loaded && tracks.length === 0}
+    <div class="empty">
+      {#if lib.search}
+        <p>No songs match “{lib.search}”.</p>
+      {:else}
+        <Icon name="songs" size={44} />
+        <p>Your library is empty.</p>
+        <button class="btn" onclick={() => go({ kind: "folders" })}><Icon name="add" size={16} /> Add a music folder</button>
+      {/if}
+    </div>
+  {:else}
+    <TrackList {tracks} onplay={(i) => playFrom(tracks, i)} onenqueue={(i) => enqueue([tracks[i]])} />
+  {/if}
+</div>
