@@ -31,6 +31,34 @@ tasks:
     cmds:
       - task: "{{.GOOS}}:package"
 
+  package:all:
+    summary: Builds every package (Linux .deb and Windows installer on Linux/WSL; the installer on Windows)
+    cmds:
+      - task: linux:package
+        if: '{{if eq OS "linux"}}true{{else}}false{{end}}'
+      - task: windows:package
+
+  install:
+    summary: Builds and installs katMusic for this OS. On WSL installs both the Linux and the Windows app, plus a `katmusic-win` launcher
+    vars:
+      LINUX: '{{if eq OS "linux"}}true{{else}}false{{end}}'
+      WSL:
+        sh: '{{if eq OS "linux"}}grep -qi microsoft /proc/sys/kernel/osrelease 2>/dev/null && echo true || echo false{{else}}echo false{{end}}'
+      WINDOWS: '{{if eq OS "windows"}}true{{else}}false{{end}}'
+    cmds:
+      # Linux (and the Linux side of WSL): .deb through apt, asks for sudo
+      - task: linux:package
+        if: '{{.LINUX}}'
+      - cmd: bash scripts/install.sh linux
+        if: '{{.LINUX}}'
+      # Windows installer: on WSL through interop, plus the katmusic-win launcher
+      - task: windows:package
+        if: '{{if or (eq .WSL "true") (eq .WINDOWS "true")}}true{{else}}false{{end}}'
+      - cmd: bash scripts/install.sh windows
+        if: '{{.WSL}}'
+      - cmd: '"{{.BIN_DIR}}/katMusic-amd64-installer.exe" /S'
+        if: '{{.WINDOWS}}'
+
   run:
     summary: Runs the application
     cmds:

@@ -36,6 +36,8 @@ wails3 dev          # hot-reload dev mode
 task test           # Go unit tests
 task build          # build for this OS → bin/katmusic
 task build:windows-check   # cross-compile bin/katmusic.exe from Linux/WSL (no cgo needed)
+task install        # build + install for this OS (see below)
+task package:all    # build every package without installing
 task linux:package VERSION=x.y.z     # bin/katmusic.deb
 task windows:package VERSION=x.y.z   # bin/katMusic-amd64-installer.exe (needs makensis and 7z)
 ```
@@ -47,6 +49,10 @@ All builds pass the `nocgo` tag (set in `Taskfile.yml`). With it, `go-mpv` loads
 * **Linux `.deb`** (Ubuntu 24.04+ / Debian 13+): depends on `libmpv2`, GTK 4 and WebKitGTK 6. It installs `/usr/bin/katmusic` and a menu entry that also opens audio files.
 * **Windows installer** (NSIS): installs per user into `%LocalAppData%\Programs\katMusic` with no admin prompt. Pass `INSTALL_SCOPE=machine` for Program Files. It bundles `libmpv-2.dll`, which `scripts/fetch-libmpv.sh` downloads from a pinned shinchiro release and checks against GitHub's SHA-256. To update it, change the tag in that script. Uninstalling keeps the library and settings.
 * Both can be built on Linux/WSL, because the Windows build needs no cgo: `sudo apt install nsis p7zip-full`.
+* **`task install`** builds and installs for the OS it runs on:
+  * Linux: installs the `.deb` with `sudo apt` (so it asks for your password).
+  * WSL: installs the Linux `.deb` *and* the Windows app. The Windows installer runs silently through interop, and closes a running Windows katMusic first. It also adds `~/.local/bin/katmusic-win`, which opens the Windows app from the WSL shell: `katmusic-win ~/Music/song.mp3` turns Linux paths into Windows paths and sends them to the open window if there is one.
+  * Windows: runs the installer silently (per user).
 * **CI** (`.github/workflows/ci.yml`): every push and PR runs vet (Linux and Windows), the tests and svelte-check, then builds both packages as workflow artifacts. Pushing a `v*` tag (for example `git tag v0.2.0 && git push --tags`) publishes them in a GitHub release, with the version taken from the tag.
 * The icon is drawn by `scripts/make-icon.py` (needs Pillow). `wails3 generate icons` turns it into `icon.ico`.
 * License: MIT (`LICENSE`). Bundled third-party software is listed in `THIRD_PARTY_NOTICES.txt`.
