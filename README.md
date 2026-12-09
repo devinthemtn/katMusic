@@ -61,7 +61,7 @@ The version shown in About comes from the build (`-ldflags "-X main.version=…"
   * Windows: runs the installer silently (per user).
 * **Installing a published release instead of building:** `task install RELEASE=v0.1.0`, or `task install:release` for the latest. `scripts/fetch-release.sh` downloads the `.deb` and the Windows installer into `bin/release/<tag>/` and checks them against the release's `SHA256SUMS.txt` before anything is installed.
 * **CI** (`.github/workflows/ci.yml`): every push and PR runs vet (Linux and Windows), the tests and svelte-check, then builds both packages as workflow artifacts. Pushing a `v*` tag (for example `git tag v0.2.0 && git push --tags`) publishes them in a GitHub release, with the version taken from the tag.
-* The icon is drawn by `scripts/make-icon.py` (needs Pillow). `wails3 generate icons` turns it into `icon.ico`.
+* The icon's source is `build/appicon.svg`. `task icon` renders it to `build/appicon.png` and the About box's 96 px copy (`scripts/make-icon.sh`: headless Edge on WSL, or Chromium; needs Pillow), then regenerates `icon.ico`.
 * License: MIT (`LICENSE`). Bundled third-party software is listed in `THIRD_PARTY_NOTICES.txt`.
 
 ## Testing the Windows media controls
@@ -91,7 +91,7 @@ internal/playlist/      M3U/M3U8 reading and writing
 frontend/src/           Svelte UI: FullView, MiniBar (window loaded at /#/mini)
 frontend/bindings/      generated TS bindings (wails3 generate bindings)
 build/                  icons, .desktop/nfpm (Linux), NSIS installer + version info (Windows)
-scripts/                fetch-libmpv.sh, fetch-release.sh, install.sh, make-icon.py
+scripts/                fetch-libmpv.sh, fetch-release.sh, install.sh, make-icon.sh
 ```
 
 ## Mini bar and Linux/Wayland

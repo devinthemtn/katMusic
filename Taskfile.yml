@@ -13,7 +13,7 @@ vars:
   # builds need no mpv headers. Wails itself still uses cgo on Linux.
   EXTRA_TAGS: '{{.EXTRA_TAGS | default "nocgo"}}'
   # Release version for packages and installers (CI passes the git tag).
-  VERSION: '{{.VERSION | default "0.2.0"}}'
+  VERSION: '{{.VERSION | default "0.2.1"}}'
 
 includes:
   common: ./build/Taskfile.yml
@@ -66,6 +66,12 @@ tasks:
       # native Windows: silent per-user install of the local build
       - cmd: '"{{.BIN_DIR}}/katMusic-amd64-installer.exe" /S'
         if: '{{if and (eq .WINDOWS "true") (eq .LOCAL "true")}}true{{else}}false{{end}}'
+
+  icon:
+    summary: Renders build/appicon.svg to the PNGs (scripts/make-icon.sh), then icon.ico
+    cmds:
+      - bash scripts/make-icon.sh
+      - task: common:generate:icons
 
   install:release:
     summary: Installs the latest GitHub release (both apps on WSL)

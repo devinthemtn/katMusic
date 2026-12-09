@@ -156,7 +156,8 @@ export function RemoveAt(i: number): $CancellablePromise<void> {
 }
 
 /**
- * RemoveMany removes several queue entries by index.
+ * RemoveMany removes several queue entries by index. A book's files can't be
+ * removed: the queue is the book while it plays.
  */
 export function RemoveMany(indices: number[] | null): $CancellablePromise<void> {
     return $Call.ByID(3301185086, indices);
