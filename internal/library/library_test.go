@@ -215,3 +215,63 @@ func TestWatcherPicksUpChanges(t *testing.T) {
 	os.RemoveAll(filepath.Join(music, "album"))
 	wait(1)
 }
+
+func TestScanReadsDurationsAndBackfillsOnce(t *testing.T) {
+	ctx := context.Background()
+	music := t.TempDir()
+	// a real 1.3 s MP3, and a tag-only file whose length can't be read
+	clip, err := os.ReadFile(filepath.Join("..", "meta", "testdata", "cbr.mp3"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	real := filepath.Join(music, "real.mp3")
+	if err := os.WriteFile(real, clip, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	writeMP3(t, filepath.Join(music, "tagonly.mp3"), song("T", "A", "B", "1"))
+
+	l := newLib(t)
+	if err := l.AddFolder(music); err != nil {
+		t.Fatal(err)
+	}
+	scan := func() int {
+		total := 0
+		if err := l.Scan(ctx, func(p Progress) { total = p.Total }); err != nil {
+			t.Fatal(err)
+		}
+		return total
+	}
+	duration := func(path string) float64 {
+		var d float64
+		if err := l.db.QueryRow("SELECT duration FROM tracks WHERE path = ?", path).Scan(&d); err != nil {
+			t.Fatal(err)
+		}
+		return d
+	}
+	scan()
+	if d := duration(real); d < 1.3 || d > 1.4 {
+		t.Fatalf("real.mp3 duration %v, want ~1.33", d)
+	}
+
+	// a duration learned from playback survives a re-read that finds none
+	tagOnly := filepath.Join(music, "tagonly.mp3")
+	if err := l.SetDuration(tagOnly, 42); err != nil {
+		t.Fatal(err)
+	}
+	// simulate rows indexed before migration 3
+	if _, err := l.db.Exec("UPDATE tracks SET probed = 0, duration = CASE WHEN path = ? THEN 0 ELSE duration END", real); err != nil {
+		t.Fatal(err)
+	}
+	if n := scan(); n != 2 {
+		t.Fatalf("backfill re-read %d files, want 2", n)
+	}
+	if d := duration(real); d < 1.3 {
+		t.Fatalf("backfilled duration %v", d)
+	}
+	if d := duration(tagOnly); d != 42 {
+		t.Fatalf("learned duration overwritten: %v", d)
+	}
+	if n := scan(); n != 0 {
+		t.Fatalf("third scan re-read %d files, want 0", n)
+	}
+}

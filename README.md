@@ -8,11 +8,11 @@ Built with Go + [Wails v3](https://v3.wails.io) (Svelte + TypeScript UI) and [li
 
 | Done | Next |
 |---|---|
-| Playback through libmpv (all formats), seek, volume, mute | Durations for tracks never played (currently learned on first play) |
-| Queue with shuffle and repeat (off / all / one), drag-and-drop files and folders | Windows media flyout (SMTC) |
-| Mini bar: always on top, scroll for volume, double-click to expand, right-click menu | |
-| Tray menu, cover art (embedded or `cover.jpg`), session and window positions restored | |
-| Library: folders scanned into SQLite, watched for changes; Songs / Artists / Albums views with search | |
+| Playback through libmpv (all formats), seek, volume, mute | Sort the track table by column |
+| Queue with shuffle and repeat (off / all / one), drag-and-drop files and folders | Right-click menu on tracks (play next, show in folder) |
+| Mini bar: always on top, scroll for volume, double-click to expand, right-click menu | Light/dark theme setting |
+| Tray menu, cover art (embedded or `cover.jpg`), session and window positions restored | Windows media flyout (SMTC) |
+| Library: folders scanned into SQLite, watched for changes; Songs / Artists / Albums views with search; durations read from file headers (MP3, FLAC, Ogg/Opus, M4A, WAV, WMA) | |
 | Playlists: create, rename, reorder by dragging, save the queue; M3U/M3U8 import (also by drag-and-drop) and export | |
 | Media keys: MPRIS on Linux (desktop widgets, `playerctl`), global media-key hotkeys on Windows | |
 | Single instance; files opened from the file manager or command line play in the running window | |
@@ -66,7 +66,7 @@ services/               APIs bound to the frontend: PlayerService, UIService, Li
 internal/media/         MPRIS D-Bus server (Linux), media-key hotkeys (Windows)
 internal/player/        libmpv wrapper (audio only, property events)
 internal/queue/         play order, shuffle, repeat
-internal/meta/          tag reading, audio file detection, folder expansion
+internal/meta/          tag reading, durations from headers, audio file detection, folder expansion
 internal/config/        settings + session JSON in the user config dir
 internal/library/       SQLite index (library.db), scanner, fsnotify watcher, queries, playlists
 internal/playlist/      M3U/M3U8 reading and writing

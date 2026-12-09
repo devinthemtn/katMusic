@@ -55,6 +55,9 @@ var migrations = []string{
 		duration    REAL NOT NULL DEFAULT 0,
 		PRIMARY KEY (playlist_id, position)
 	);`,
+	// 3: durations are read from file headers during the scan. probed marks
+	// tracks read since then, so older rows are re-read once to fill them in.
+	`ALTER TABLE tracks ADD COLUMN probed INTEGER NOT NULL DEFAULT 0;`,
 }
 
 // Open opens (creating if needed) the library database at path and migrates it.

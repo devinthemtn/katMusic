@@ -43,6 +43,7 @@ func DialogPattern() string {
 type Tags struct {
 	Title, Artist, Album, AlbumArtist, Genre string
 	Year, TrackNo, DiscNo                    int
+	Duration                                 float64 // seconds, 0 if unknown; set by Read
 	Picture                                  *tag.Picture
 }
 
@@ -51,6 +52,7 @@ type Tags struct {
 func Read(path string) Tags {
 	t := readTags(path)
 	t.Picture = nil
+	t.Duration = Duration(path)
 	return t
 }
 
@@ -83,7 +85,7 @@ func readTags(path string) Tags {
 // Track builds a queue entry for path.
 func Track(path string) queue.Track {
 	t := Read(path)
-	return queue.Track{Path: path, Title: t.Title, Artist: t.Artist, Album: t.Album}
+	return queue.Track{Path: path, Title: t.Title, Artist: t.Artist, Album: t.Album, Duration: t.Duration}
 }
 
 // Expand turns a mix of files and directories into a sorted list of audio

@@ -23,9 +23,10 @@ type Progress struct {
 }
 
 type fileInfo struct {
-	path  string
-	mtime int64
-	size  int64
+	path   string
+	mtime  int64
+	size   int64
+	probed bool // indexed with a header-read duration; only set by indexedUnder
 }
 
 // batchSize is how many tracks are written per transaction.
@@ -94,7 +95,7 @@ func (l *Library) ScanFolder(ctx context.Context, dir string, progress func(Prog
 		if err != nil {
 			return nil
 		}
-		files = append(files, fileInfo{path, info.ModTime().Unix(), info.Size()})
+		files = append(files, fileInfo{path: path, mtime: info.ModTime().Unix(), size: info.Size()})
 		p.Found = len(files)
 		if time.Since(lastReport) > 200*time.Millisecond {
 			lastReport = time.Now()
@@ -113,7 +114,11 @@ func (l *Library) ScanFolder(ctx context.Context, dir string, progress func(Prog
 	}
 	var todo []fileInfo
 	for _, f := range files {
-		if k, ok := known[f.path]; !ok || k.mtime != f.mtime || k.size != f.size {
+		k, ok := known[f.path]
+		changed := !ok || k.mtime != f.mtime || k.size != f.size
+		// tracks indexed before durations were read from headers: once
+		backfill := ok && !k.probed
+		if changed || backfill {
 			todo = append(todo, f)
 		}
 		delete(known, f.path)
@@ -164,7 +169,7 @@ func (l *Library) UpdateFiles(ctx context.Context, paths []string) error {
 			return err
 		}
 		if ok {
-			byFolder[id] = append(byFolder[id], fileInfo{path, info.ModTime().Unix(), info.Size()})
+			byFolder[id] = append(byFolder[id], fileInfo{path: path, mtime: info.ModTime().Unix(), size: info.Size()})
 		}
 	}
 	if err := l.deletePaths(gone); err != nil {
@@ -246,13 +251,15 @@ func (l *Library) readAndStore(ctx context.Context, folderID int64, files []file
 		}
 		defer tx.Rollback()
 		stmt, err := tx.Prepare(`
-			INSERT INTO tracks(path, folder_id, title, artist, album, album_artist, genre, year, track_no, disc_no, mtime, size)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			INSERT INTO tracks(path, folder_id, title, artist, album, album_artist, genre, year, track_no, disc_no, duration, mtime, size, probed)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
 			ON CONFLICT(path) DO UPDATE SET
 				folder_id = excluded.folder_id, title = excluded.title, artist = excluded.artist,
 				album = excluded.album, album_artist = excluded.album_artist, genre = excluded.genre,
 				year = excluded.year, track_no = excluded.track_no, disc_no = excluded.disc_no,
-				mtime = excluded.mtime, size = excluded.size`)
+				-- keep a duration learned from playback when the file's headers have none
+				duration = CASE WHEN excluded.duration > 0 THEN excluded.duration ELSE tracks.duration END,
+				mtime = excluded.mtime, size = excluded.size, probed = 1`)
 		if err != nil {
 			return err
 		}
@@ -260,7 +267,7 @@ func (l *Library) readAndStore(ctx context.Context, folderID int64, files []file
 		for _, r := range batch {
 			t := r.t
 			if _, err := stmt.Exec(r.f.path, folderID, t.Title, t.Artist, t.Album, t.AlbumArtist, t.Genre,
-				t.Year, t.TrackNo, t.DiscNo, r.f.mtime, r.f.size); err != nil {
+				t.Year, t.TrackNo, t.DiscNo, t.Duration, r.f.mtime, r.f.size); err != nil {
 				return err
 			}
 		}
@@ -316,7 +323,7 @@ func (l *Library) indexedUnder(dir string) (map[string]fileInfo, error) {
 	// Fetch by prefix, then confirm with isUnder (LIKE prefix alone would match
 	// /music2 for /music).
 	prefix := escapeLike(dir) + "%"
-	rows, err := l.db.Query(`SELECT path, mtime, size FROM tracks WHERE path LIKE ? ESCAPE '\'`, prefix)
+	rows, err := l.db.Query(`SELECT path, mtime, size, probed FROM tracks WHERE path LIKE ? ESCAPE '\'`, prefix)
 	if err != nil {
 		return nil, err
 	}
@@ -324,7 +331,7 @@ func (l *Library) indexedUnder(dir string) (map[string]fileInfo, error) {
 	out := map[string]fileInfo{}
 	for rows.Next() {
 		var f fileInfo
-		if err := rows.Scan(&f.path, &f.mtime, &f.size); err != nil {
+		if err := rows.Scan(&f.path, &f.mtime, &f.size, &f.probed); err != nil {
 			return nil, err
 		}
 		if isUnder(f.path, dir) {
