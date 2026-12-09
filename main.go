@@ -5,6 +5,7 @@ import (
 	"log"
 	"log/slog"
 	"os"
+	"path/filepath"
 	"runtime"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -35,6 +36,7 @@ func main() {
 	libSvc := services.NewLibraryService(dir)
 	playerSvc.OnDuration = services.RecordDuration(libSvc)
 	playlistSvc := services.NewPlaylistService(libSvc, playerSvc)
+	mediaBridge := services.NewMediaBridge(playerSvc, uiSvc, cacheDir())
 
 	app := application.New(application.Options{
 		Name:        "katMusic",
@@ -50,6 +52,7 @@ func main() {
 			Middleware: services.ArtMiddleware(),
 		},
 		OnShutdown: func() {
+			mediaBridge.Close()
 			if err := cfg.Save(); err != nil {
 				slog.Error("saving config", "err", err)
 			}
@@ -129,6 +132,11 @@ func main() {
 	setupTray(app, playerSvc, uiSvc)
 	setupMiniMenu(playerSvc, uiSvc)
 
+	// OS media controls (MPRIS / media keys) once services are running.
+	app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
+		go mediaBridge.Start()
+	})
+
 	if c.StartInMini {
 		app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
 			uiSvc.EnterMini()
@@ -173,6 +181,14 @@ func setupMiniMenu(p *services.PlayerService, ui *services.UIService) {
 	m.AddSeparator()
 	m.Add("Quit").OnClick(func(*application.Context) { ui.Quit() })
 	m.Update()
+}
+
+// cacheDir is where generated files (cover art for the OS media controls) go.
+func cacheDir() string {
+	if d, err := os.UserCacheDir(); err == nil {
+		return filepath.Join(d, "katMusic")
+	}
+	return filepath.Join(os.TempDir(), "katMusic")
 }
 
 // preferX11OnWayland makes GTK use XWayland when running under Wayland,

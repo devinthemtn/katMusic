@@ -85,6 +85,21 @@ func (u *UIService) ExitMini() {
 	emit(EventMode, u.mode)
 }
 
+// ShowMain brings the full window to the front (leaving mini mode if needed).
+func (u *UIService) ShowMain() {
+	if u.Mode() == "mini" {
+		u.ExitMini()
+		return
+	}
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	if u.main.IsMinimised() {
+		u.main.UnMinimise()
+	}
+	u.main.Show()
+	u.main.Focus()
+}
+
 // ToggleMini switches mode.
 func (u *UIService) ToggleMini() {
 	if u.Mode() == "mini" {

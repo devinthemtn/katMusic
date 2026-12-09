@@ -1,0 +1,215 @@
+package services
+
+import (
+	"fmt"
+	"hash/fnv"
+	"log/slog"
+	"math"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+
+	"katmusic/internal/media"
+	"katmusic/internal/meta"
+	"katmusic/internal/queue"
+)
+
+// MediaBridge feeds player state to the OS media controls (MPRIS / media
+// keys) and turns their requests into player actions. It isn't a Wails
+// service, so nothing here is exposed to the frontend.
+type MediaBridge struct {
+	player   *PlayerService
+	ui       *UIService
+	artCache string
+
+	mu      sync.Mutex
+	ctl     media.Controls // nil until Start succeeds
+	now     NowPlaying
+	queue   queue.Snapshot
+	lastPos float64
+	lastAt  time.Time
+	artFor  string // path whose art is in artPath
+	artPath string
+}
+
+// NewMediaBridge creates the bridge and subscribes it to the player. Call
+// before the app runs; call Start once it has started.
+func NewMediaBridge(p *PlayerService, ui *UIService, cacheDir string) *MediaBridge {
+	b := &MediaBridge{player: p, ui: ui, artCache: filepath.Join(cacheDir, "art")}
+	ObservePlayer(p, b)
+	return b
+}
+
+// Start connects to the OS media controls. On failure (no session bus,
+// media keys owned by another app) it logs and the bridge stays inactive.
+func (b *MediaBridge) Start() {
+	p, ui := b.player, b.ui
+	warn := func(err error) {
+		if err != nil {
+			slog.Warn("media control", "err", err)
+		}
+	}
+	ctl, err := media.Start(media.Handler{
+		PlayPause:   func() { warn(p.TogglePause()) },
+		Play:        func() { warn(p.Play()) },
+		Pause:       func() { warn(p.Pause()) },
+		Stop:        func() { warn(p.Stop()) },
+		Next:        func() { warn(p.Next()) },
+		Prev:        func() { warn(p.Prev()) },
+		Seek:        func(o float64) { warn(p.SeekBy(o)) },
+		SetPosition: func(pos float64) { warn(p.Seek(pos)) },
+		SetVolume:   func(v float64) { warn(p.SetVolume(v * 100)) },
+		SetShuffle:  p.SetShuffle,
+		SetLoop: func(l media.Loop) {
+			switch l {
+			case media.LoopTrack:
+				p.SetRepeat(string(queue.RepeatOne))
+			case media.LoopPlaylist:
+				p.SetRepeat(string(queue.RepeatAll))
+			default:
+				p.SetRepeat(string(queue.RepeatOff))
+			}
+		},
+		Raise: ui.ShowMain,
+		Quit:  ui.Quit,
+	})
+	if err != nil {
+		slog.Warn("OS media controls unavailable", "err", err)
+		return
+	}
+	b.mu.Lock()
+	b.ctl = ctl
+	b.now = p.GetNowPlaying()
+	b.queue = p.GetQueue()
+	b.mu.Unlock()
+	b.publish()
+}
+
+// Close disconnects from the OS.
+func (b *MediaBridge) Close() {
+	b.mu.Lock()
+	ctl := b.ctl
+	b.ctl = nil
+	b.mu.Unlock()
+	if ctl != nil {
+		ctl.Close()
+	}
+}
+
+// PlayerStatus implements PlayerObserver.
+func (b *MediaBridge) PlayerStatus(np NowPlaying) {
+	b.mu.Lock()
+	b.now = np
+	b.mu.Unlock()
+	b.publish()
+}
+
+// QueueChanged implements PlayerObserver.
+func (b *MediaBridge) QueueChanged(q queue.Snapshot) {
+	b.mu.Lock()
+	b.queue = q
+	b.mu.Unlock()
+	b.publish()
+}
+
+// PlayerPosition implements PlayerObserver. A position that doesn't follow
+// from the last one plus elapsed time is reported as a seek.
+func (b *MediaBridge) PlayerPosition(p Position) {
+	b.mu.Lock()
+	now := time.Now()
+	expected := b.lastPos
+	if !b.now.Paused && !b.now.Idle {
+		expected += now.Sub(b.lastAt).Seconds()
+	}
+	seeked := !b.lastAt.IsZero() && math.Abs(p.Pos-expected) > 1.5
+	b.lastPos, b.lastAt = p.Pos, now
+	ctl := b.ctl
+	b.mu.Unlock()
+	if ctl != nil {
+		ctl.Position(p.Pos, seeked)
+	}
+}
+
+func (b *MediaBridge) publish() {
+	b.mu.Lock()
+	np, q, ctl := b.now, b.queue, b.ctl
+	b.mu.Unlock()
+	if ctl == nil {
+		return
+	}
+
+	st := media.State{
+		Status:  media.Playing,
+		Volume:  np.Volume / 100,
+		Shuffle: q.Shuffle,
+		Loop:    media.LoopNone,
+	}
+	switch {
+	case np.Idle:
+		st.Status = media.Stopped
+	case np.Paused:
+		st.Status = media.Paused
+	}
+	switch q.Repeat {
+	case queue.RepeatOne:
+		st.Loop = media.LoopTrack
+	case queue.RepeatAll:
+		st.Loop = media.LoopPlaylist
+	}
+	if t := np.Track; t != nil && !np.Idle {
+		st.Track = &media.Track{
+			Path: t.Path, Title: t.Title, Artist: t.Artist, Album: t.Album,
+			Duration: np.Duration, ArtPath: b.art(t.Path),
+		}
+	}
+	n := len(q.Tracks)
+	st.CanNext = n > 0 && (q.Current < n-1 || q.Repeat != queue.RepeatOff)
+	st.CanPrev = n > 0
+	ctl.Update(st)
+}
+
+// art returns an image file for path's cover: a cover.jpg next to it, or the
+// embedded picture written to the cache. "" if there is none.
+func (b *MediaBridge) art(path string) string {
+	b.mu.Lock()
+	if b.artFor == path {
+		defer b.mu.Unlock()
+		return b.artPath
+	}
+	b.mu.Unlock()
+
+	result := coverFile(filepath.Dir(path))
+	if result == "" {
+		result = b.cacheEmbeddedArt(path)
+	}
+	b.mu.Lock()
+	b.artFor, b.artPath = path, result
+	b.mu.Unlock()
+	return result
+}
+
+func (b *MediaBridge) cacheEmbeddedArt(path string) string {
+	t := meta.ReadWithArt(path)
+	if t.Picture == nil || len(t.Picture.Data) == 0 {
+		return ""
+	}
+	ext := strings.ToLower(t.Picture.Ext)
+	if ext == "" {
+		ext = "jpg"
+	}
+	h := fnv.New64a()
+	h.Write([]byte(path))
+	file := filepath.Join(b.artCache, fmt.Sprintf("%x.%s", h.Sum64(), strings.TrimPrefix(ext, ".")))
+	if _, err := os.Stat(file); err == nil {
+		return file
+	}
+	if err := os.MkdirAll(b.artCache, 0o755); err != nil {
+		return ""
+	}
+	if err := os.WriteFile(file, t.Picture.Data, 0o644); err != nil {
+		return ""
+	}
+	return file
+}

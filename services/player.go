@@ -42,6 +42,7 @@ type PlayerService struct {
 
 	// OnDuration, if set, is told each track's length once mpv knows it.
 	OnDuration func(path string, d float64)
+	observers  []PlayerObserver
 	lastDur    string // path whose duration was last reported
 }
 
@@ -61,10 +62,19 @@ func (s *PlayerService) ServiceStartup(ctx context.Context, _ application.Servic
 					s.OnDuration(st.Path, st.Duration)
 				}
 			}
-			emit(EventStatus, s.nowPlaying(st))
+			np := s.nowPlaying(st)
+			emit(EventStatus, np)
+			for _, o := range s.observers {
+				o.PlayerStatus(np)
+			}
 		},
-		OnPosition: func(pos, dur float64) { emit(EventPosition, Position{pos, dur}) },
-		OnEnded:    func() { go s.advance(true) },
+		OnPosition: func(pos, dur float64) {
+			emit(EventPosition, Position{pos, dur})
+			for _, o := range s.observers {
+				o.PlayerPosition(Position{pos, dur})
+			}
+		},
+		OnEnded: func() { go s.advance(true) },
 		OnError: func(path string, err error) {
 			slog.Warn("playback error", "path", path, "err", err)
 			emit(EventError, fmt.Sprintf("Cannot play %s: %v", path, err))
@@ -290,6 +300,33 @@ func (s *PlayerService) ClearQueue() error {
 	return s.p.Stop()
 }
 
+// Play resumes, or starts the current track if stopped.
+func (s *PlayerService) Play() error {
+	if s.p.Status().Idle {
+		return s.TogglePause()
+	}
+	return s.p.SetPaused(false)
+}
+
+// Pause pauses playback.
+func (s *PlayerService) Pause() error { return s.p.SetPaused(true) }
+
+// Stop unloads the track but keeps the queue; Play starts it again.
+func (s *PlayerService) Stop() error { return s.p.Stop() }
+
+// SeekBy moves by offset seconds. Seeking past the end skips to the next track.
+func (s *PlayerService) SeekBy(offset float64) error {
+	st := s.p.Status()
+	if st.Idle {
+		return nil
+	}
+	pos := s.p.Position() + offset
+	if st.Duration > 0 && pos >= st.Duration {
+		return s.Next()
+	}
+	return s.p.Seek(max(0, pos))
+}
+
 // Seek jumps to seconds.
 func (s *PlayerService) Seek(seconds float64) error { return s.p.Seek(seconds) }
 
@@ -345,7 +382,25 @@ func (s *PlayerService) nowPlaying(st player.Status) NowPlaying {
 	return np
 }
 
-func (s *PlayerService) queueChanged() { emit(EventQueue, s.q.Snapshot()) }
+func (s *PlayerService) queueChanged() {
+	snap := s.q.Snapshot()
+	emit(EventQueue, snap)
+	for _, o := range s.observers {
+		o.QueueChanged(snap)
+	}
+}
+
+// PlayerObserver receives player updates in Go (e.g. the OS media controls).
+// Calls come from the player's event goroutine and must not block.
+type PlayerObserver interface {
+	PlayerStatus(NowPlaying)
+	PlayerPosition(Position)
+	QueueChanged(queue.Snapshot)
+}
+
+// ObservePlayer registers o. Call before the app starts (not concurrency-safe).
+// A function rather than a method so it isn't bound to the frontend.
+func ObservePlayer(s *PlayerService, o PlayerObserver) { s.observers = append(s.observers, o) }
 
 func emit(name string, data any) {
 	if app := application.Get(); app != nil {

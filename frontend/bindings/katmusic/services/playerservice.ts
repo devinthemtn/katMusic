@@ -90,6 +90,20 @@ export function Next(): $CancellablePromise<void> {
 }
 
 /**
+ * Pause pauses playback.
+ */
+export function Pause(): $CancellablePromise<void> {
+    return $Call.ByID(3440716721);
+}
+
+/**
+ * Play resumes, or starts the current track if stopped.
+ */
+export function Play(): $CancellablePromise<void> {
+    return $Call.ByID(2524665303);
+}
+
+/**
  * PlayPaths replaces the queue with paths (files or folders) and plays from
  * the start-th audio file.
  */
@@ -134,6 +148,13 @@ export function Seek(seconds: number): $CancellablePromise<void> {
 }
 
 /**
+ * SeekBy moves by offset seconds. Seeking past the end skips to the next track.
+ */
+export function SeekBy(offset: number): $CancellablePromise<void> {
+    return $Call.ByID(2360046332, offset);
+}
+
+/**
  * SetMuted mutes or unmutes.
  */
 export function SetMuted(m: boolean): $CancellablePromise<void> {
@@ -159,6 +180,13 @@ export function SetShuffle(on: boolean): $CancellablePromise<void> {
  */
 export function SetVolume(v: number): $CancellablePromise<void> {
     return $Call.ByID(1135750353, v);
+}
+
+/**
+ * Stop unloads the track but keeps the queue; Play starts it again.
+ */
+export function Stop(): $CancellablePromise<void> {
+    return $Call.ByID(3091032225);
 }
 
 /**

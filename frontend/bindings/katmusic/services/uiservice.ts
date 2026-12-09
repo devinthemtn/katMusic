@@ -67,6 +67,13 @@ export function SetMiniOnTop(on: boolean): $CancellablePromise<void> {
 }
 
 /**
+ * ShowMain brings the full window to the front (leaving mini mode if needed).
+ */
+export function ShowMain(): $CancellablePromise<void> {
+    return $Call.ByID(1722071202);
+}
+
+/**
  * ToggleMaximise maximises or restores the main window.
  */
 export function ToggleMaximise(): $CancellablePromise<void> {

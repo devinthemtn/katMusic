@@ -36,16 +36,23 @@ func ArtMiddleware() application.Middleware {
 				w.Write(t.Picture.Data)
 				return
 			}
-			dir := filepath.Dir(path)
-			for _, name := range []string{"cover.jpg", "cover.png", "folder.jpg", "folder.png", "Cover.jpg", "Folder.jpg", "front.jpg"} {
-				p := filepath.Join(dir, name)
-				if _, err := os.Stat(p); err == nil {
-					w.Header().Set("Cache-Control", "max-age=3600")
-					http.ServeFile(w, r, p)
-					return
-				}
+			if p := coverFile(filepath.Dir(path)); p != "" {
+				w.Header().Set("Cache-Control", "max-age=3600")
+				http.ServeFile(w, r, p)
+				return
 			}
 			http.NotFound(w, r)
 		})
 	}
+}
+
+// coverFile returns a cover image in dir (cover.jpg, folder.png, ...), or "".
+func coverFile(dir string) string {
+	for _, name := range []string{"cover.jpg", "cover.png", "folder.jpg", "folder.png", "Cover.jpg", "Folder.jpg", "front.jpg"} {
+		p := filepath.Join(dir, name)
+		if _, err := os.Stat(p); err == nil {
+			return p
+		}
+	}
+	return ""
 }
