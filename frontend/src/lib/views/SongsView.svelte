@@ -3,12 +3,15 @@
   import type { Track } from "../../../bindings/katmusic/internal/library/models";
   import Icon from "../Icon.svelte";
   import TrackList from "../TrackList.svelte";
+  import { sortTracks } from "../sortTracks";
   import ViewHeader from "../ViewHeader.svelte";
   import { enqueue, go, lib, playFrom, toQueue } from "../library.svelte";
   import { pickPlaylist } from "../playlists.svelte";
   import { call } from "../player.svelte";
 
-  let tracks = $state<Track[]>([]);
+  let raw = $state<Track[]>([]);
+  // displayed (and played) order: the column sort, if any
+  const tracks = $derived(sortTracks(raw, lib.sort.songs));
   let loaded = $state(false);
 
   $effect(() => {
@@ -18,7 +21,7 @@
     const t = setTimeout(() => {
       LibraryService.Tracks(q).then((r) => {
         if (!cancelled) {
-          tracks = r ?? [];
+          raw = r ?? [];
           loaded = true;
         }
       });
@@ -57,6 +60,8 @@
   {:else}
     <TrackList
       {tracks}
+      sort={lib.sort.songs}
+      onsort={(s) => (lib.sort.songs = s)}
       onplay={(i) => playFrom(tracks, i)}
       onplaymany={(rows) => playFrom(rows.map((k) => tracks[k]), 0)}
       onenqueue={(rows) => enqueue(rows.map((k) => tracks[k]))}

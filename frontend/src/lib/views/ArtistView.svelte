@@ -4,13 +4,16 @@
   import AlbumCard from "../AlbumCard.svelte";
   import Icon from "../Icon.svelte";
   import TrackList from "../TrackList.svelte";
+  import { sortTracks } from "../sortTracks";
   import ViewHeader from "../ViewHeader.svelte";
   import { back, enqueue, lib, playFrom, toQueue } from "../library.svelte";
   import { pickPlaylist } from "../playlists.svelte";
 
   let { name }: { name: string } = $props();
   let albums = $state<Album[]>([]);
-  let tracks = $state<Track[]>([]);
+  let raw = $state<Track[]>([]);
+  // displayed (and played) order: the column sort, if any
+  const tracks = $derived(sortTracks(raw, lib.sort.artist));
 
   $effect(() => {
     lib.version;
@@ -19,7 +22,7 @@
     Promise.all([LibraryService.Albums(n), LibraryService.ArtistTracks(n)]).then(([a, t]) => {
       if (cancelled) return;
       albums = a ?? [];
-      tracks = t ?? [];
+      raw = t ?? [];
     });
     return () => {
       cancelled = true;
@@ -50,6 +53,8 @@
   <div class="tracks">
     <TrackList
       {tracks}
+      sort={lib.sort.artist}
+      onsort={(s) => (lib.sort.artist = s)}
       onplay={(i) => playFrom(tracks, i)}
       onplaymany={(rows) => playFrom(rows.map((k) => tracks[k]), 0)}
       onenqueue={(rows) => enqueue(rows.map((k) => tracks[k]))}

@@ -1,10 +1,15 @@
-<script lang="ts" generics="T extends { path: string; title: string; artist: string; album: string; duration: number; trackNo?: number }">
+<script lang="ts" generics="T extends { path: string; title: string; artist: string; album: string; duration: number; trackNo?: number; albumArtist?: string }">
   import Icon from "./Icon.svelte";
   import VirtualList from "./VirtualList.svelte";
   import { fmtTime, isPlaying, player } from "./player.svelte";
   import { startTrackDrag, toQueueTrack } from "./dragTracks.svelte";
   import { SvelteSet } from "svelte/reactivity";
   import { untrack } from "svelte";
+  import { nextSort, type Sort, type SortKey } from "./sortTracks";
+  import { openMenu, type MenuItem } from "./contextMenu.svelte";
+  import { go } from "./library.svelte";
+  import { call } from "./player.svelte";
+  import { PlayerService, UIService } from "../../bindings/katmusic/services";
 
   let {
     tracks,
@@ -18,6 +23,9 @@
     current = -1,
     numbers = "index",
     showAlbum = true,
+    sort,
+    onsort,
+    inQueue = false,
   }: {
     tracks: T[];
     /** Play starting at row i (double-click, play button). */
@@ -28,7 +36,7 @@
     onenqueue?: (rows: number[]) => void;
     onremove?: (rows: number[]) => void;
     /** "Add to playlist"; gets the button so a menu can open next to it. */
-    onaddto?: (rows: number[], anchor: Element) => void;
+    onaddto?: (rows: number[], anchor: Element | { x: number; y: number }) => void;
     removeLabel?: string;
     /** Enables drag-to-reorder: move item from to index to. */
     onmove?: (from: number, to: number) => void;
@@ -37,6 +45,11 @@
     /** First column: row number, or the tag's track number. */
     numbers?: "index" | "track";
     showAlbum?: boolean;
+    /** Current column sort; headers are clickable when onsort is given. */
+    sort?: Sort;
+    onsort?: (sort: Sort) => void;
+    /** The list is the play queue itself: no "Play next". */
+    inQueue?: boolean;
   } = $props();
 
   const playingPath = $derived(player.now.track?.path ?? "");
@@ -114,6 +127,37 @@
     return t.artist ? `${t.title} — ${t.artist}` : t.title;
   }
 
+  // ---- right-click menu ----
+  function contextMenu(e: MouseEvent, i: number) {
+    // like a file manager: right-clicking outside the selection selects that row
+    if (!selected.has(i)) {
+      selected.clear();
+      selected.add(i);
+      anchor = i;
+    }
+    const rows = rowsFor(i);
+    const one = rows.length === 1 ? tracks[i] : null;
+    const queueTracks = () => rows.map((k) => toQueueTrack(tracks[k]));
+    const items: MenuItem[] = [
+      { label: rows.length > 1 ? `Play ${rows.length} tracks` : "Play", icon: "play", action: () => (one ? onplay(i) : playRows(rows)) },
+    ];
+    if (!inQueue) items.push({ label: "Play next", icon: "playNext", action: () => call(PlayerService.PlayNext(queueTracks())) });
+    if (onenqueue) items.push({ label: "Add to queue", icon: "queueAdd", action: () => onenqueue(rows) });
+    if (onaddto) items.push({ label: "Add to playlist…", icon: "playlistAdd", action: () => onaddto(rows, { x: e.clientX, y: e.clientY }) });
+    if (one) {
+      items.push("separator");
+      if (one.artist) items.push({ label: `Go to ${one.artist}`, icon: "artist", action: () => go({ kind: "artist", name: one.albumArtist || one.artist }) });
+      if (one.album)
+        items.push({ label: `Go to ${one.album}`, icon: "album", action: () => go({ kind: "album", artist: one.albumArtist || one.artist, title: one.album }) });
+      items.push({ label: "Show in folder", icon: "folder", action: () => call(UIService.ShowInFolder(one.path)) });
+    }
+    if (onremove) {
+      items.push("separator");
+      items.push({ label: rows.length > 1 ? `${removeLabel} (${rows.length})` : removeLabel, icon: "trash", danger: true, action: () => onremove(rows) });
+    }
+    openMenu(e, items, one ? "" : `${rows.length} tracks`);
+  }
+
   // ---- drag to reorder ----
   let vlist = $state<VirtualList<T>>();
   let dragFrom = $state(-1);
@@ -155,6 +199,21 @@
   const isCurrent = (t: T, i: number) => (current >= 0 ? i === current : t.path === playingPath);
 </script>
 
+{#snippet col(key: SortKey, label: string, cls = "")}
+  {#if onsort}
+    <button
+      class="sort {cls}"
+      class:on={sort?.key === key}
+      title={sort?.key === key ? (sort.desc ? "Back to library order" : "Sort descending") : `Sort by ${label.toLowerCase()}`}
+      onclick={() => onsort(nextSort(sort ?? null, key))}
+    >
+      {label}{#if sort?.key === key}<Icon name={sort.desc ? "arrowDown" : "arrowUp"} size={12} />{/if}
+    </button>
+  {:else}
+    <span class={cls}>{label}</span>
+  {/if}
+{/snippet}
+
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 <div
   class="list"
@@ -171,9 +230,12 @@
     {#snippet header()}
       <div class="row head">
         {#if onmove}<span></span>{/if}
-        <span class="n">#</span><span>Title</span><span>Artist</span>
-        {#if showAlbum}<span>Album</span>{/if}
-        <span class="d">Time</span><span></span>
+        <span class="n">#</span>
+        {@render col("title", "Title")}
+        {@render col("artist", "Artist")}
+        {#if showAlbum}{@render col("album", "Album")}{/if}
+        {@render col("duration", "Time", "d")}
+        <span></span>
       </div>
     {/snippet}
     {#snippet row(t, i)}
@@ -190,6 +252,7 @@
         class:drop-before={dragFrom >= 0 && dropAt === i}
         class:drop-after={dragFrom >= 0 && dropAt === tracks.length && i === tracks.length - 1}
         ondblclick={() => onplay(i)}
+        oncontextmenu={(e) => contextMenu(e, i)}
         onpointerdown={(e) => {
           listEl?.focus({ preventScroll: true });
           startTrackDrag(e, () => rowsFor(i).map((k) => toQueueTrack(tracks[k])), dragLabel(i));
@@ -342,6 +405,28 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  .sort {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    min-width: 0;
+    border: 0;
+    background: none;
+    padding: 0;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+    text-align: left;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .sort:hover,
+  .sort.on {
+    color: var(--text);
+  }
+  .sort.d {
+    justify-content: flex-end;
   }
   .head {
     background: var(--bg);

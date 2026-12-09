@@ -67,6 +67,14 @@ export function SetMiniOnTop(on: boolean): $CancellablePromise<void> {
 }
 
 /**
+ * ShowInFolder opens the system file manager at path's folder, with the file
+ * selected where the file manager supports it.
+ */
+export function ShowInFolder(path: string): $CancellablePromise<void> {
+    return $Call.ByID(4042310692, path);
+}
+
+/**
  * ShowMain brings the full window to the front (leaving mini mode if needed).
  */
 export function ShowMain(): $CancellablePromise<void> {

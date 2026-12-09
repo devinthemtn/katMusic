@@ -2,6 +2,7 @@ package queue
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 )
 
@@ -140,5 +141,84 @@ func TestJump(t *testing.T) {
 	mustPath(t, tr, ok, "/m/3.mp3")
 	if s := q.Snapshot(); s.Current != 3 {
 		t.Fatalf("current %d", s.Current)
+	}
+}
+
+func titles(q *Queue) (list, play []string) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	for _, t := range q.tracks {
+		list = append(list, t.Title)
+	}
+	for _, idx := range q.order[max(q.pos, 0):] {
+		play = append(play, q.tracks[idx].Title)
+	}
+	return
+}
+
+func named(names ...string) []Track {
+	out := make([]Track, len(names))
+	for i, n := range names {
+		out[i] = Track{Path: "/" + n, Title: n}
+	}
+	return out
+}
+
+func TestInsertNext(t *testing.T) {
+	q := New()
+	q.Set(named("a", "b", "c"), 1) // playing b
+	if q.InsertNext(named("x", "y")...) {
+		t.Fatal("reported empty")
+	}
+	list, play := titles(q)
+	if got := strings.Join(list, ""); got != "abxyc" {
+		t.Errorf("list %q", got)
+	}
+	if got := strings.Join(play, ""); got != "bxyc" {
+		t.Errorf("play order %q", got)
+	}
+	if cur, _ := q.Current(); cur.Title != "b" {
+		t.Errorf("current %q", cur.Title)
+	}
+	if n, _ := q.Next(false); n.Title != "x" {
+		t.Errorf("next %q", n.Title)
+	}
+}
+
+func TestInsertNextShuffled(t *testing.T) {
+	q := newSeeded(3)
+	q.SetShuffle(true)
+	q.Set(named("a", "b", "c", "d", "e"), 2) // playing c, rest shuffled
+	q.Next(false)
+	cur, _ := q.Current()
+	_, before := titles(q)
+	q.InsertNext(named("x", "y")...)
+	_, play := titles(q)
+	want := append([]string{cur.Title, "x", "y"}, before[1:]...)
+	if strings.Join(play, ",") != strings.Join(want, ",") {
+		t.Errorf("play order %v, want %v", play, want)
+	}
+	if c, _ := q.Current(); c.Title != cur.Title {
+		t.Errorf("current changed to %q", c.Title)
+	}
+	if s := q.Snapshot(); s.Tracks[s.Current].Title != cur.Title {
+		t.Errorf("snapshot current %q", s.Tracks[s.Current].Title)
+	}
+}
+
+func TestInsertNextEmptyAndUnselected(t *testing.T) {
+	q := New()
+	if !q.InsertNext(named("a")...) {
+		t.Fatal("empty queue not reported")
+	}
+	if c, ok := q.Current(); !ok || c.Title != "a" {
+		t.Fatalf("current %v %v", c, ok)
+	}
+	q2 := New()
+	q2.Set(named("a", "b"), -1)
+	q2.InsertNext(named("x")...)
+	list, _ := titles(q2)
+	if strings.Join(list, "") != "xab" {
+		t.Errorf("unselected: list %v", list)
 	}
 }

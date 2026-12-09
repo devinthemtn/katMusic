@@ -62,11 +62,17 @@ export const picker = $state({
 });
 
 /** Open the picker next to the element that was clicked. */
-export function pickPlaylist(anchor: Element, tracks: QueueTrack[]) {
-  const r = anchor.getBoundingClientRect();
+/** Opens the "add to playlist" menu below a button, or at a point (a right-click). */
+export function pickPlaylist(anchor: Element | { x: number; y: number }, tracks: QueueTrack[]) {
   picker.tracks = tracks;
-  picker.x = r.right;
-  picker.y = r.bottom + 4;
+  if (anchor instanceof Element) {
+    const r = anchor.getBoundingClientRect();
+    picker.x = r.right;
+    picker.y = r.bottom + 4;
+  } else {
+    picker.x = anchor.x + 240; // the menu's right edge: open rightwards
+    picker.y = anchor.y;
+  }
   picker.open = true;
 }
 

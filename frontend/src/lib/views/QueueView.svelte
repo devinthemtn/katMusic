@@ -51,6 +51,7 @@
     <TrackList
       {tracks}
       current={player.queue.current}
+      inQueue
       onplay={(i) => call(PlayerService.JumpTo(i))}
       onplaymany={(rows) => call(PlayerService.PlayTracks(rows.map((k) => tracks[k]), 0))}
       onremove={(rows) => call(PlayerService.RemoveMany(rows))}

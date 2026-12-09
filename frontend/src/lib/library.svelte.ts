@@ -1,4 +1,5 @@
 // Library state shared by the library views.
+import type { Sort } from "./sortTracks";
 import { Events } from "@wailsio/runtime";
 import { LibraryService, PlayerService } from "../../bindings/katmusic/services";
 import type { Progress, Track as LibTrack } from "../../bindings/katmusic/internal/library/models";
@@ -24,6 +25,8 @@ export const lib = $state({
   scan: { running: false, folder: "", found: 0, done: 0, total: 0, removed: 0 } as Progress,
   view: { kind: "songs" } as View,
   search: "",
+  /** Column sort per view (null = library order); kept while the app runs. */
+  sort: { songs: null, artist: null } as Record<"songs" | "artist", Sort>,
 });
 
 let started = false;

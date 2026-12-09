@@ -1,6 +1,7 @@
 package services
 
 import (
+	"os"
 	"sync"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -155,4 +156,13 @@ func (u *UIService) saveMainLocked() {
 func (u *UIService) saveMiniLocked() {
 	x, y := u.mini.Position()
 	u.cfg.Update(func(c *config.Config) { c.MiniWindow = config.Rect{X: x, Y: y, W: MiniWidth, H: MiniHeight} })
+}
+
+// ShowInFolder opens the system file manager at path's folder, with the file
+// selected where the file manager supports it.
+func (u *UIService) ShowInFolder(path string) error {
+	if _, err := os.Stat(path); err != nil {
+		return err
+	}
+	return revealFile(path)
 }

@@ -92,6 +92,41 @@ func (q *Queue) Append(tracks ...Track) bool {
 	return wasEmpty
 }
 
+// InsertNext puts tracks right after the current one, both in the list and
+// in the play order (also when shuffled), so they play next in the given
+// order. With nothing selected they go first. It returns true if the queue
+// was empty before, like Append.
+func (q *Queue) InsertNext(tracks ...Track) bool {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if len(tracks) == 0 {
+		return false
+	}
+	wasEmpty := len(q.tracks) == 0
+	cur := -1
+	if q.pos >= 0 {
+		cur = q.order[q.pos]
+	}
+	at, k := cur+1, len(tracks)
+
+	q.tracks = append(q.tracks[:at], append(append([]Track(nil), tracks...), q.tracks[at:]...)...)
+	for p, idx := range q.order {
+		if idx >= at {
+			q.order[p] = idx + k
+		}
+	}
+	added := make([]int, k)
+	for i := range added {
+		added[i] = at + i
+	}
+	op := q.pos + 1 // -1 → 0: first in play order
+	q.order = append(q.order[:op], append(added, q.order[op:]...)...)
+	if wasEmpty {
+		q.pos = 0
+	}
+	return wasEmpty
+}
+
 // Current returns the selected track.
 func (q *Queue) Current() (Track, bool) {
 	q.mu.Lock()

@@ -8,11 +8,11 @@ Built with Go + [Wails v3](https://v3.wails.io) (Svelte + TypeScript UI) and [li
 
 | Done | Next |
 |---|---|
-| Playback through libmpv (all formats), seek, volume, mute | Sort the track table by column |
-| Queue with shuffle and repeat (off / all / one), drag-and-drop files and folders | Right-click menu on tracks (play next, show in folder) |
-| Mini bar: always on top, scroll for volume, double-click to expand, right-click menu | Light/dark theme setting |
+| Playback through libmpv (all formats), seek, volume, mute | Light/dark theme setting |
+| Queue with shuffle and repeat (off / all / one), drag-and-drop files and folders; play next | Right-click menu on album cards |
+| Mini bar: always on top, scroll for volume, double-click to expand, right-click menu | |
 | Tray menu, cover art (embedded or `cover.jpg`), session and window positions restored | Windows media flyout (SMTC) |
-| Library: folders scanned into SQLite, watched for changes; Songs / Artists / Albums views with search; durations read from file headers (MP3, FLAC, Ogg/Opus, M4A, WAV, WMA) | |
+| Library: folders scanned into SQLite, watched for changes; Songs / Artists / Albums views with search and column sorting; right-click menu on tracks (play next, go to artist/album, show in folder); durations read from file headers (MP3, FLAC, Ogg/Opus, M4A, WAV, WMA) | |
 | Playlists: create, rename, reorder by dragging, save the queue; M3U/M3U8 import (also by drag-and-drop) and export | |
 | Media keys: MPRIS on Linux (desktop widgets, `playerctl`), global media-key hotkeys on Windows | |
 | Single instance; files opened from the file manager or command line play in the running window | |

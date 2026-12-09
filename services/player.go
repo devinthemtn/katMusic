@@ -197,6 +197,19 @@ func (s *PlayerService) EnqueueTracks(tracks []queue.Track) error {
 	return nil
 }
 
+// PlayNext puts tracks right after the current one, in order.
+func (s *PlayerService) PlayNext(tracks []queue.Track) error {
+	if len(tracks) == 0 {
+		return nil
+	}
+	wasEmpty := s.q.InsertNext(tracks...)
+	s.queueChanged()
+	if wasEmpty {
+		return s.playCurrent()
+	}
+	return nil
+}
+
 // ChooseAndPlay opens a file dialog and plays the selection.
 func (s *PlayerService) ChooseAndPlay(enqueue bool) error {
 	files, err := application.Get().Dialog.OpenFile().

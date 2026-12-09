@@ -104,6 +104,13 @@ export function Play(): $CancellablePromise<void> {
 }
 
 /**
+ * PlayNext puts tracks right after the current one, in order.
+ */
+export function PlayNext(tracks: queue$0.Track[] | null): $CancellablePromise<void> {
+    return $Call.ByID(1528648886, tracks);
+}
+
+/**
  * PlayPaths replaces the queue with paths (files or folders) and plays from
  * the start-th audio file.
  */

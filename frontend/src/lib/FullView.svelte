@@ -3,6 +3,7 @@
   import DragGhost from "./DragGhost.svelte";
   import NowPlayingBar from "./NowPlayingBar.svelte";
   import PlaylistPicker from "./PlaylistPicker.svelte";
+  import ContextMenu from "./ContextMenu.svelte";
   import { startPlaylistSync } from "./playlists.svelte";
   import PlaylistView from "./views/PlaylistView.svelte";
   import Sidebar from "./Sidebar.svelte";
@@ -52,6 +53,7 @@
 
   <NowPlayingBar />
   <PlaylistPicker />
+  <ContextMenu />
   <Dialog />
   <DragGhost />
 </div>
