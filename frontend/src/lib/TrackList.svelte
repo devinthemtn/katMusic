@@ -3,24 +3,33 @@
   import VirtualList from "./VirtualList.svelte";
   import { fmtTime, isPlaying, player } from "./player.svelte";
   import { startTrackDrag, toQueueTrack } from "./dragTracks.svelte";
+  import { SvelteSet } from "svelte/reactivity";
+  import { untrack } from "svelte";
 
   let {
     tracks,
     onplay,
+    onplaymany,
     onenqueue,
     onremove,
     onaddto,
     onmove,
+    removeLabel = "Remove",
     current = -1,
     numbers = "index",
     showAlbum = true,
   }: {
     tracks: T[];
+    /** Play starting at row i (double-click, play button). */
     onplay: (i: number) => void;
-    onenqueue?: (i: number) => void;
-    onremove?: (i: number) => void;
-    /** "Add to playlist" button; gets the button so a menu can open next to it. */
-    onaddto?: (i: number, anchor: Element) => void;
+    /** Play just these rows (selection bar, Enter). Defaults to onplay(first). */
+    onplaymany?: (rows: number[]) => void;
+    /** Row actions get the clicked row, or the whole selection if the row is part of it. */
+    onenqueue?: (rows: number[]) => void;
+    onremove?: (rows: number[]) => void;
+    /** "Add to playlist"; gets the button so a menu can open next to it. */
+    onaddto?: (rows: number[], anchor: Element) => void;
+    removeLabel?: string;
     /** Enables drag-to-reorder: move item from to index to. */
     onmove?: (from: number, to: number) => void;
     /** Index to highlight; -1 highlights rows whose path is playing. */
@@ -31,6 +40,79 @@
   } = $props();
 
   const playingPath = $derived(player.now.track?.path ?? "");
+
+  // ---- selection ----
+  let listEl = $state<HTMLDivElement>();
+  const selected = new SvelteSet<number>();
+  let anchor = -1; // where a shift-click range starts
+
+  // A changed track list (re-query, removal, reorder) starts with no
+  // selection. Compare contents, not identity: the queue is re-sent on every
+  // track change and that shouldn't drop the selection.
+  let lastKey = "";
+  $effect(() => {
+    const key = tracks.length + "\n" + tracks.map((t) => t.path).join("\n");
+    if (key === lastKey) return;
+    lastKey = key;
+    untrack(() => {
+      selected.clear();
+      anchor = -1;
+    });
+  });
+
+  const sortedSelection = () => [...selected].sort((a, b) => a - b);
+
+  /** The rows an action on row i applies to. */
+  function rowsFor(i: number): number[] {
+    return selected.has(i) && selected.size > 1 ? sortedSelection() : [i];
+  }
+
+  function rowClick(e: MouseEvent, i: number) {
+    if ((e.target as Element).closest("button, .handle")) return;
+    const toggle = e.ctrlKey || e.metaKey;
+    if (e.shiftKey && anchor >= 0) {
+      if (!toggle) selected.clear();
+      const [a, b] = anchor < i ? [anchor, i] : [i, anchor];
+      for (let k = a; k <= b; k++) selected.add(k);
+    } else if (toggle) {
+      if (selected.has(i)) selected.delete(i);
+      else selected.add(i);
+      anchor = i;
+    } else {
+      selected.clear();
+      selected.add(i);
+      anchor = i;
+    }
+  }
+
+  function playRows(rows: number[]) {
+    if (!rows.length) return;
+    if (onplaymany) onplaymany(rows);
+    else onplay(rows[0]);
+  }
+
+  function keydown(e: KeyboardEvent) {
+    if ((e.target as Element).closest("input")) return;
+    const mod = e.ctrlKey || e.metaKey;
+    if (mod && e.key.toLowerCase() === "a") {
+      e.preventDefault();
+      for (let k = 0; k < tracks.length; k++) selected.add(k);
+    } else if (e.key === "Escape") {
+      selected.clear();
+    } else if ((e.key === "Delete" || e.key === "Backspace") && onremove && selected.size) {
+      e.preventDefault();
+      onremove(sortedSelection());
+    } else if (e.key === "Enter" && selected.size) {
+      playRows(sortedSelection());
+    }
+  }
+
+  function dragLabel(i: number) {
+    const rows = rowsFor(i);
+    if (rows.length > 1) return `${rows.length} tracks`;
+    const t = tracks[i];
+    return t.artist ? `${t.title} — ${t.artist}` : t.title;
+  }
 
   // ---- drag to reorder ----
   let vlist = $state<VirtualList<T>>();
@@ -73,7 +155,18 @@
   const isCurrent = (t: T, i: number) => (current >= 0 ? i === current : t.path === playingPath);
 </script>
 
-<div class="list" class:noalbum={!showAlbum} class:reorder={!!onmove} class:dragging={dragFrom >= 0}>
+<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+<div
+  class="list"
+  class:noalbum={!showAlbum}
+  class:reorder={!!onmove}
+  class:dragging={dragFrom >= 0}
+  bind:this={listEl}
+  tabindex="0"
+  role="listbox"
+  aria-multiselectable="true"
+  onkeydown={keydown}
+>
   <VirtualList items={tracks} bind:this={vlist}>
     {#snippet header()}
       <div class="row head">
@@ -84,19 +177,30 @@
       </div>
     {/snippet}
     {#snippet row(t, i)}
-      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <!-- keys (Ctrl+A, Esc, Delete, Enter) are handled once on the listbox, not per row -->
+      <!-- svelte-ignore a11y_interactive_supports_focus, a11y_click_events_have_key_events -->
       <div
         class="row"
         class:current={isCurrent(t, i)}
+        class:selected={selected.has(i)}
+        role="option"
+        aria-selected={selected.has(i)}
+        onclick={(e) => rowClick(e, i)}
         class:drag-src={i === dragFrom}
         class:drop-before={dragFrom >= 0 && dropAt === i}
         class:drop-after={dragFrom >= 0 && dropAt === tracks.length && i === tracks.length - 1}
         ondblclick={() => onplay(i)}
-        onpointerdown={(e) => startTrackDrag(e, () => [toQueueTrack(t)], t.artist ? `${t.title} — ${t.artist}` : t.title)}
+        onpointerdown={(e) => {
+          listEl?.focus({ preventScroll: true });
+          startTrackDrag(e, () => rowsFor(i).map((k) => toQueueTrack(tracks[k])), dragLabel(i));
+        }}
       >
         {#if onmove}
           <span
             class="handle"
+            role="button"
+            tabindex="-1"
+            aria-label="Drag to reorder"
             title="Drag to reorder"
             onpointerdown={(e) => dragStart(e, i)}><Icon name="drag" size={14} /></span
           >
@@ -117,17 +221,17 @@
         <span class="d">{t.duration ? fmtTime(t.duration) : ""}</span>
         <span class="act">
           {#if onaddto}
-            <button class="icon-btn" title="Add to playlist" onclick={(e) => onaddto(i, e.currentTarget)}>
+            <button class="icon-btn" title="Add to playlist" onclick={(e) => onaddto(rowsFor(i), e.currentTarget)}>
               <Icon name="playlistAdd" size={15} />
             </button>
           {/if}
           {#if onenqueue}
-            <button class="icon-btn" title="Add to queue" onclick={() => onenqueue(i)}>
+            <button class="icon-btn" title="Add to queue" onclick={() => onenqueue(rowsFor(i))}>
               <Icon name="queueAdd" size={15} />
             </button>
           {/if}
           {#if onremove}
-            <button class="icon-btn" title="Remove from queue" onclick={() => onremove(i)}>
+            <button class="icon-btn" title={removeLabel} onclick={() => onremove(rowsFor(i))}>
               <Icon name="close" size={14} />
             </button>
           {/if}
@@ -135,12 +239,57 @@
       </div>
     {/snippet}
   </VirtualList>
+
+  {#if selected.size > 1}
+    <div class="selbar">
+      <span class="count">{selected.size} selected</span>
+      <button class="btn" onclick={() => playRows(sortedSelection())}><Icon name="play" size={15} /> Play</button>
+      {#if onenqueue}
+        <button class="icon-btn" title="Add to queue" onclick={() => onenqueue(sortedSelection())}><Icon name="queueAdd" size={17} /></button>
+      {/if}
+      {#if onaddto}
+        <button class="icon-btn" title="Add to playlist" onclick={(e) => onaddto(sortedSelection(), e.currentTarget)}>
+          <Icon name="playlistAdd" size={17} />
+        </button>
+      {/if}
+      {#if onremove}
+        <button class="icon-btn" title={removeLabel} onclick={() => onremove(sortedSelection())}><Icon name="trash" size={17} /></button>
+      {/if}
+      <button class="icon-btn" title="Clear selection (Esc)" onclick={() => selected.clear()}><Icon name="close" size={16} /></button>
+    </div>
+  {/if}
 </div>
 
 <style>
   .list {
     height: 100%;
     font-size: 13px;
+    position: relative;
+    outline: none;
+  }
+  .row.selected,
+  .row.selected:hover {
+    background: color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+  .selbar {
+    position: absolute;
+    left: 50%;
+    bottom: 12px;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 8px 6px 14px;
+    background: var(--bg-raised);
+    border: 1px solid var(--accent);
+    border-radius: 10px;
+    box-shadow: 0 8px 28px #000a;
+    z-index: 2;
+    white-space: nowrap;
+  }
+  .selbar .count {
+    font-weight: 600;
+    margin-right: 6px;
   }
   .row {
     display: grid;

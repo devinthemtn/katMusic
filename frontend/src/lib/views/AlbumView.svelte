@@ -58,8 +58,9 @@
     numbers="track"
     showAlbum={false}
     onplay={(i) => playFrom(tracks, i)}
-    onenqueue={(i) => enqueue([tracks[i]])}
-    onaddto={(i, el) => pickPlaylist(el, [toQueue(tracks[i])])}
+    onplaymany={(rows) => playFrom(rows.map((k) => tracks[k]), 0)}
+    onenqueue={(rows) => enqueue(rows.map((k) => tracks[k]))}
+    onaddto={(rows, el) => pickPlaylist(el, rows.map((k) => toQueue(tracks[k])))}
   />
 </div>
 

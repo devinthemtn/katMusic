@@ -120,6 +120,13 @@ export function RemoveAt(i: number): $CancellablePromise<void> {
 }
 
 /**
+ * RemoveMany removes several queue entries by index.
+ */
+export function RemoveMany(indices: number[] | null): $CancellablePromise<void> {
+    return $Call.ByID(3301185086, indices);
+}
+
+/**
  * Seek jumps to seconds.
  */
 export function Seek(seconds: number): $CancellablePromise<void> {

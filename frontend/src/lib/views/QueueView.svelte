@@ -52,8 +52,10 @@
       {tracks}
       current={player.queue.current}
       onplay={(i) => call(PlayerService.JumpTo(i))}
-      onremove={(i) => call(PlayerService.RemoveAt(i))}
-      onaddto={(i, el) => pickPlaylist(el, [tracks[i]])}
+      onplaymany={(rows) => call(PlayerService.PlayTracks(rows.map((k) => tracks[k]), 0))}
+      onremove={(rows) => call(PlayerService.RemoveMany(rows))}
+      onaddto={(rows, el) => pickPlaylist(el, rows.map((k) => tracks[k]))}
+      removeLabel="Remove from queue"
     />
   {/if}
 </div>

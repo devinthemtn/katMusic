@@ -7,6 +7,7 @@
   import { go } from "../library.svelte";
   import { call, fmtTime, showError } from "../player.svelte";
   import { askName, confirmAction, pickPlaylist, pl } from "../playlists.svelte";
+  import { toQueueTrack } from "../dragTracks.svelte";
 
   let { id }: { id: number } = $props();
   let items = $state<Item[]>([]);
@@ -103,8 +104,11 @@
         tracks={items}
         onplay={play}
         onmove={move}
-        onremove={(i) => call(PlaylistService.Remove(id, [i]))}
-        onaddto={(i, el) => pickPlaylist(el, [items[i]])}
+        onplaymany={(rows) => call(PlayerService.PlayTracks(rows.map((k) => toQueueTrack(items[k])), 0))}
+        onenqueue={(rows) => call(PlayerService.EnqueueTracks(rows.map((k) => toQueueTrack(items[k]))))}
+        onremove={(rows) => call(PlaylistService.Remove(id, rows))}
+        onaddto={(rows, el) => pickPlaylist(el, rows.map((k) => toQueueTrack(items[k])))}
+        removeLabel="Remove from playlist"
       />
     {/if}
   </div>

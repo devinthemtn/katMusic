@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"slices"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
@@ -258,8 +259,20 @@ func (s *PlayerService) JumpTo(i int) error {
 }
 
 // RemoveAt removes the i-th queue entry.
-func (s *PlayerService) RemoveAt(i int) error {
-	wasCurrent := s.q.Remove(i)
+func (s *PlayerService) RemoveAt(i int) error { return s.RemoveMany([]int{i}) }
+
+// RemoveMany removes several queue entries by index.
+func (s *PlayerService) RemoveMany(indices []int) error {
+	sorted := slices.Clone(indices)
+	slices.Sort(sorted)
+	sorted = slices.Compact(sorted)
+	wasCurrent := false
+	// highest first, so earlier indices stay valid
+	for k := len(sorted) - 1; k >= 0; k-- {
+		if s.q.Remove(sorted[k]) {
+			wasCurrent = true
+		}
+	}
 	s.queueChanged()
 	if wasCurrent {
 		if _, ok := s.q.Current(); ok {
