@@ -1,0 +1,76 @@
+:root {
+  --bg: #121218;
+  --bg-raised: #1b1b23;
+  --border: #2a2a35;
+  --hover: #ffffff0d;
+  --track: #34343f;
+  --text: #e8e8ee;
+  --muted: #8d8d9c;
+  --accent: #7c9cff;
+  color-scheme: dark;
+  font-family: system-ui, -apple-system, "Segoe UI", Ubuntu, Cantarell, sans-serif;
+  font-size: 14px;
+  color: var(--text);
+  background: var(--bg);
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+.icon-btn {
+  --wails-draggable: no-drag;
+  display: inline-grid;
+  place-items: center;
+  padding: 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+.icon-btn:hover:not(:disabled) {
+  background: var(--hover);
+}
+.icon-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.icon-btn.on {
+  color: var(--accent);
+}
+.icon-btn.play {
+  background: var(--text);
+  color: var(--bg);
+  border-radius: 50%;
+}
+.icon-btn.play:hover:not(:disabled) {
+  background: #fff;
+}
+.is-mini .icon-btn.play {
+  background: transparent;
+  color: var(--text);
+}
+
+.btn {
+  --wails-draggable: no-drag;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-raised);
+  cursor: pointer;
+}
+.btn:hover {
+  border-color: var(--accent);
+}

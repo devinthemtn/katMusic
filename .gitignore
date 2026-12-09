@@ -1,0 +1,11 @@
+.task
+bin
+frontend/dist
+frontend/node_modules
+build/linux/appimage/build
+build/windows/nsis/MicrosoftEdgeWebview2Setup.exe
+# libmpv DLL dropped next to the exe for Windows dev runs
+*.dll
+
+# macOS icon output from `wails3 generate icons` (macOS is not a target)
+build/darwin/

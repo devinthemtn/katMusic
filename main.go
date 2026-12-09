@@ -1,0 +1,173 @@
+package main
+
+import (
+	"embed"
+	"log"
+	"log/slog"
+	"os"
+	"runtime"
+
+	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
+
+	"katmusic/internal/config"
+	"katmusic/services"
+)
+
+//go:embed all:frontend/dist
+var assets embed.FS
+
+//go:embed build/appicon.png
+var trayIcon []byte
+
+func main() {
+	preferX11OnWayland()
+
+	dir, err := config.Dir()
+	if err != nil {
+		log.Fatal(err)
+	}
+	cfg := config.Open(dir)
+	c := cfg.Get()
+
+	playerSvc := services.NewPlayerService(cfg)
+	uiSvc := services.NewUIService(cfg)
+
+	app := application.New(application.Options{
+		Name:        "katMusic",
+		Description: "A music player with a floating mini bar",
+		Services: []application.Service{
+			application.NewService(playerSvc),
+			application.NewService(uiSvc),
+		},
+		Assets: application.AssetOptions{
+			Handler:    application.AssetFileServerFS(assets),
+			Middleware: services.ArtMiddleware(),
+		},
+		OnShutdown: func() {
+			if err := cfg.Save(); err != nil {
+				slog.Error("saving config", "err", err)
+			}
+		},
+	})
+
+	mainOpts := application.WebviewWindowOptions{
+		Name:             "main",
+		Title:            "katMusic",
+		Width:            1100,
+		Height:           720,
+		MinWidth:         720,
+		MinHeight:        460,
+		Frameless:        true,
+		EnableFileDrop:   true,
+		BackgroundColour: application.NewRGB(18, 18, 24),
+		URL:              "/",
+	}
+	if r := c.MainWindow; r.Valid() {
+		mainOpts.Width, mainOpts.Height = r.W, r.H
+		mainOpts.InitialPosition = application.WindowXY
+		mainOpts.X, mainOpts.Y = r.X, r.Y
+	}
+	mainWin := app.Window.NewWithOptions(mainOpts)
+
+	miniWin := app.Window.NewWithOptions(application.WebviewWindowOptions{
+		Name:             "mini",
+		Title:            "katMusic mini",
+		Width:            services.MiniWidth,
+		Height:           services.MiniHeight,
+		MinWidth:         services.MiniWidth,
+		MinHeight:        services.MiniHeight,
+		MaxWidth:         services.MiniWidth,
+		MaxHeight:        services.MiniHeight,
+		Frameless:        true,
+		DisableResize:    true,
+		AlwaysOnTop:      c.MiniOnTop,
+		Hidden:           true,
+		BackgroundColour: application.NewRGB(18, 18, 24),
+		URL:              "/#/mini",
+		Windows: application.WindowsWindow{
+			HiddenOnTaskbar: true,
+		},
+	})
+	services.AttachWindows(uiSvc, mainWin, miniWin)
+
+	// Closing the main window quits; the mini bar is hidden, not destroyed,
+	// so it would otherwise keep the app alive.
+	mainWin.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
+		e.Cancel()
+		uiSvc.Quit()
+	})
+	// Alt-F4 on the mini bar goes back to the full window.
+	miniWin.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
+		e.Cancel()
+		uiSvc.ExitMini()
+	})
+	// Files dropped on the main window are added to the queue.
+	mainWin.OnWindowEvent(events.Common.WindowFilesDropped, func(e *application.WindowEvent) {
+		if files := e.Context().DroppedFiles(); len(files) > 0 {
+			if err := playerSvc.Enqueue(files); err != nil {
+				slog.Warn("drop", "err", err)
+			}
+		}
+	})
+
+	setupTray(app, playerSvc, uiSvc)
+	setupMiniMenu(playerSvc, uiSvc)
+
+	if c.StartInMini {
+		app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
+			uiSvc.EnterMini()
+		})
+	}
+
+	if err := app.Run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func setupTray(app *application.App, p *services.PlayerService, ui *services.UIService) {
+	menu := application.NewMenu()
+	menu.Add("Play / Pause").OnClick(func(*application.Context) { p.TogglePause() })
+	menu.Add("Next").OnClick(func(*application.Context) { p.Next() })
+	menu.Add("Previous").OnClick(func(*application.Context) { p.Prev() })
+	menu.AddSeparator()
+	menu.Add("Full window").OnClick(func(*application.Context) { ui.ExitMini() })
+	menu.Add("Mini bar").OnClick(func(*application.Context) { ui.EnterMini() })
+	menu.AddSeparator()
+	menu.Add("Quit").OnClick(func(*application.Context) { ui.Quit() })
+
+	tray := app.SystemTray.New()
+	tray.SetIcon(trayIcon)
+	tray.SetTooltip("katMusic")
+	tray.SetMenu(menu)
+	tray.OnClick(func() { ui.ToggleMini() })
+}
+
+// setupMiniMenu registers the native right-click menu used by the mini bar
+// (CSS: --custom-contextmenu: mini). An HTML menu wouldn't fit in a 32px window.
+func setupMiniMenu(p *services.PlayerService, ui *services.UIService) {
+	m := application.NewContextMenu("mini")
+	m.Add("Play / Pause").OnClick(func(*application.Context) { p.TogglePause() })
+	m.Add("Next").OnClick(func(*application.Context) { p.Next() })
+	m.Add("Previous").OnClick(func(*application.Context) { p.Prev() })
+	m.AddSeparator()
+	m.AddCheckbox("Always on top", ui.MiniOnTop()).OnClick(func(ctx *application.Context) {
+		ui.SetMiniOnTop(ctx.ClickedMenuItem().Checked())
+	})
+	m.Add("Full window").OnClick(func(*application.Context) { ui.ExitMini() })
+	m.AddSeparator()
+	m.Add("Quit").OnClick(func(*application.Context) { ui.Quit() })
+	m.Update()
+}
+
+// preferX11OnWayland makes GTK use XWayland when running under Wayland,
+// because Wayland compositors ignore "always on top" requests from apps and
+// the mini bar depends on it. Set KATMUSIC_WAYLAND=1 to keep native Wayland.
+func preferX11OnWayland() {
+	if runtime.GOOS != "linux" || os.Getenv("KATMUSIC_WAYLAND") == "1" {
+		return
+	}
+	if os.Getenv("WAYLAND_DISPLAY") != "" && os.Getenv("DISPLAY") != "" && os.Getenv("GDK_BACKEND") == "" {
+		os.Setenv("GDK_BACKEND", "x11")
+	}
+}

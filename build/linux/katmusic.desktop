@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=katmusic
+Exec=katmusic
+Icon=katmusic
+Categories=Development;
+Terminal=false
+Keywords=wails
+Version=1.0
+StartupNotify=false

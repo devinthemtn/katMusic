@@ -1,0 +1,51 @@
+package services
+
+import (
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/wailsapp/wails/v3/pkg/application"
+
+	"katmusic/internal/meta"
+)
+
+// ArtMiddleware serves cover art at /art?path=<audio file>: the embedded
+// picture, else cover/folder.jpg|png next to the file. Only audio files are
+// accepted, so it can't be used to read arbitrary files.
+func ArtMiddleware() application.Middleware {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path != "/art" {
+				next.ServeHTTP(w, r)
+				return
+			}
+			path := r.URL.Query().Get("path")
+			if path == "" || !filepath.IsAbs(path) || !meta.IsAudio(path) {
+				http.NotFound(w, r)
+				return
+			}
+			if t := meta.ReadWithArt(path); t.Picture != nil && len(t.Picture.Data) > 0 {
+				mime := t.Picture.MIMEType
+				if mime == "" || !strings.HasPrefix(mime, "image/") {
+					mime = http.DetectContentType(t.Picture.Data)
+				}
+				w.Header().Set("Content-Type", mime)
+				w.Header().Set("Cache-Control", "max-age=3600")
+				w.Write(t.Picture.Data)
+				return
+			}
+			dir := filepath.Dir(path)
+			for _, name := range []string{"cover.jpg", "cover.png", "folder.jpg", "folder.png", "Cover.jpg", "Folder.jpg", "front.jpg"} {
+				p := filepath.Join(dir, name)
+				if _, err := os.Stat(p); err == nil {
+					w.Header().Set("Cache-Control", "max-age=3600")
+					http.ServeFile(w, r, p)
+					return
+				}
+			}
+			http.NotFound(w, r)
+		})
+	}
+}

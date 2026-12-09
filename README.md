@@ -1,0 +1,56 @@
+# katMusic
+
+A desktop music player for Windows and Linux. It plays MP3, FLAC, OGG/Vorbis, Opus, M4A/AAC, WAV, WMA and more. It can shrink to a **340×32 floating mini bar** that stays above other windows and fits on another window's title bar.
+
+Built with Go + [Wails v3](https://v3.wails.io) (Svelte + TypeScript UI) and [libmpv](https://mpv.io) for playback.
+
+## Status
+
+| Done | Next |
+|---|---|
+| Playback through libmpv (all formats), seek, volume, mute | Library: folder scan into SQLite, artists/albums views, search |
+| Queue with shuffle and repeat (off / all / one), drag-and-drop files and folders | Playlists with M3U import and export |
+| Mini bar: always on top, scroll for volume, double-click to expand, right-click menu | Media keys (MPRIS on Linux, hotkeys on Windows) |
+| Tray menu, cover art (embedded or `cover.jpg`), session and window positions restored | Installers and CI |
+
+See the design plan in `~/.claude/plans/` for the full roadmap.
+
+## Requirements
+
+* Go 1.26+ (with `GOTOOLCHAIN=auto` an older Go downloads it automatically)
+* Node 20+, and the Wails CLI: `go install github.com/wailsapp/wails/v3/cmd/wails3@latest`
+* **libmpv at run time.** It is loaded dynamically, so builds don't need its headers:
+  * Linux: `sudo apt install libmpv2` (Debian/Ubuntu), `dnf install mpv-libs`, or `pacman -S mpv`
+  * Windows: put `libmpv-2.dll` next to `katmusic.exe`. Get it from the `mpv-dev-x86_64-*.7z` archive at https://github.com/shinchiro/mpv-winbuild-cmake/releases
+* Linux build packages: `sudo apt install libgtk-4-dev libwebkitgtk-6.0-dev`
+
+## Develop
+
+```sh
+wails3 dev          # hot-reload dev mode
+task test           # Go unit tests
+task build          # build for this OS → bin/katmusic
+task build:windows-check   # cross-compile bin/katmusic.exe from Linux/WSL (no cgo needed)
+task package        # installer / AppImage
+```
+
+All builds pass the `nocgo` tag (set in `Taskfile.yml`). With it, `go-mpv` loads libmpv at run time through purego instead of linking against it. Wails itself still uses cgo on Linux. To run plain `go` commands yourself, add `-tags nocgo`.
+
+## Layout
+
+```
+main.go                 app, the two windows, tray, mini-bar context menu
+services/               APIs bound to the frontend: PlayerService, UIService; /art handler
+internal/player/        libmpv wrapper (audio only, property events)
+internal/queue/         play order, shuffle, repeat
+internal/meta/          tag reading, audio file detection, folder expansion
+internal/config/        settings + session JSON in the user config dir
+frontend/src/           Svelte UI: FullView, MiniBar (window loaded at /#/mini)
+frontend/bindings/      generated TS bindings (wails3 generate bindings)
+```
+
+## Mini bar and Linux/Wayland
+
+Wayland compositors (GNOME, KDE) ignore "always on top" requests from apps. When katMusic finds both `WAYLAND_DISPLAY` and `DISPLAY`, it sets `GDK_BACKEND=x11`, so it runs under XWayland and the mini bar can stay on top. To keep native Wayland, set `KATMUSIC_WAYLAND=1`; you can then pin the bar with your compositor's "Keep above others" window option.
+
+Settings live in `~/.config/katMusic/config.json` on Linux and `%AppData%\katMusic\config.json` on Windows.
