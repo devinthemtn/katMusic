@@ -3,8 +3,11 @@
   import Icon from "./Icon.svelte";
   import { go } from "./library.svelte";
   import { artURL } from "./player.svelte";
-  import { LibraryService } from "../../bindings/katmusic/services";
+  import { LibraryService, PlayerService, UIService } from "../../bindings/katmusic/services";
   import { startTrackDrag, toQueueTrack } from "./dragTracks.svelte";
+  import { openMenu } from "./contextMenu.svelte";
+  import { pickPlaylist } from "./playlists.svelte";
+  import { call } from "./player.svelte";
 
   async function albumTracks() {
     const t = await LibraryService.AlbumTracks(album.artist, album.title);
@@ -13,6 +16,41 @@
 
   let { album }: { album: Album } = $props();
   let failed = $state(false);
+
+  /** A menu action that runs f with the album's tracks; errors show as a toast. */
+  const withTracks = (f: (tracks: Awaited<ReturnType<typeof albumTracks>>) => Promise<unknown> | void) => () =>
+    call(
+      (async () => {
+        const tracks = await albumTracks();
+        if (tracks.length) await f(tracks);
+      })(),
+    );
+
+  function contextMenu(e: MouseEvent) {
+    const at = { x: e.clientX, y: e.clientY };
+    openMenu(
+      e,
+      [
+        { label: "Play", icon: "play", action: withTracks((t) => PlayerService.PlayTracks(t, 0)) },
+        {
+          label: "Shuffle",
+          icon: "shuffle",
+          action: withTracks(async (t) => {
+            await PlayerService.SetShuffle(true);
+            return PlayerService.PlayTracks(t, Math.floor(Math.random() * t.length));
+          }),
+        },
+        { label: "Play next", icon: "playNext", action: withTracks((t) => PlayerService.PlayNext(t)) },
+        { label: "Add to queue", icon: "queueAdd", action: withTracks((t) => PlayerService.EnqueueTracks(t)) },
+        { label: "Add to playlist…", icon: "playlistAdd", action: withTracks((t) => pickPlaylist(at, t)) },
+        "separator",
+        { label: "Open album", icon: "album", action: () => go({ kind: "album", artist: album.artist, title: album.title }) },
+        ...(album.artist ? [{ label: `Go to ${album.artist}`, icon: "artist", action: () => go({ kind: "artist", name: album.artist }) }] : []),
+        { label: "Show in folder", icon: "folder", action: withTracks((t) => UIService.ShowInFolder(t[0].path)) },
+      ],
+      album.title || "Unknown album",
+    );
+  }
 </script>
 
 <button
@@ -20,6 +58,7 @@
   onclick={() => go({ kind: "album", artist: album.artist, title: album.title })}
   onpointerdown={(e) => startTrackDrag(e, albumTracks, `${album.title || "Unknown album"} (${album.tracks} tracks)`)}
   ondragstart={(e) => e.preventDefault()}
+  oncontextmenu={contextMenu}
 >
   {#if !failed}
     <img src={artURL(album.artPath)} alt="" loading="lazy" onerror={() => (failed = true)} />
