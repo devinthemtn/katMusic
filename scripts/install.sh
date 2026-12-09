@@ -1,15 +1,20 @@
 #!/usr/bin/env bash
-# Installs built packages from bin/. Called by `task install`.
-#   scripts/install.sh linux     install bin/katmusic.deb (sudo apt)
-#   scripts/install.sh windows   from WSL: run the Windows installer silently
-#                                and put a `katmusic-win` launcher in ~/.local/bin
+# Installs katMusic packages. Called by `task install`.
+#   scripts/install.sh linux [x.deb]        install the .deb (sudo apt)
+#   scripts/install.sh windows [setup.exe]  from WSL: run the Windows installer
+#                                           silently and put a `katmusic-win`
+#                                           launcher in ~/.local/bin
+#   scripts/install.sh all [x.deb] [setup.exe]
+#                                           both (Windows only under WSL); a
+#                                           failure in one doesn't stop the other
+# Without paths, the local builds in bin/ are used.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BIN="$ROOT/bin"
 
 install_linux() {
-  local deb="$BIN/katmusic.deb"
+  local deb="${1:-$BIN/katmusic.deb}"
   [[ -f "$deb" ]] || { echo "missing $deb; run: task linux:package" >&2; exit 1; }
   echo "==> Installing the Linux package (sudo)"
   if command -v apt-get >/dev/null; then
@@ -27,7 +32,7 @@ win_env() {
 }
 
 install_windows_from_wsl() {
-  local setup="$BIN/katMusic-amd64-installer.exe"
+  local setup="${1:-$BIN/katMusic-amd64-installer.exe}"
   [[ -f "$setup" ]] || { echo "missing $setup; run: task windows:package" >&2; exit 1; }
   command -v cmd.exe >/dev/null || { echo "Windows interop (cmd.exe) not available" >&2; exit 1; }
 
@@ -91,8 +96,29 @@ WRAP
   esac
 }
 
-case "${1:-}" in
-  linux) install_linux ;;
-  windows) install_windows_from_wsl ;;
-  *) echo "usage: $0 linux|windows" >&2; exit 2 ;;
+# install_all runs each half as its own bash process and reports both. (Not
+# a subshell inside `if`: bash turns `set -e` off there, so a failed step
+# would go unnoticed.)
+install_all() {
+  local linux=skipped windows=skipped failed=0
+  if bash "$0" linux "${1:-}"; then linux=installed; else linux=FAILED; failed=1; fi
+  if command -v cmd.exe >/dev/null; then
+    if bash "$0" windows "${2:-}"; then windows=installed; else windows=FAILED; failed=1; fi
+  else
+    windows="skipped (not WSL)"
+  fi
+  echo
+  echo "==> Summary"
+  echo "    Linux:   $linux"
+  echo "    Windows: $windows"
+  return $failed
+}
+
+cmd="${1:-}"
+shift || true
+case "$cmd" in
+  linux) install_linux "${1:-}" ;;
+  windows) install_windows_from_wsl "${1:-}" ;;
+  all) install_all "${1:-}" "${2:-}" ;;
+  *) echo "usage: $0 linux [deb] | windows [setup.exe] | all [deb] [setup.exe]" >&2; exit 2 ;;
 esac
