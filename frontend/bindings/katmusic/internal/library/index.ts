@@ -4,6 +4,11 @@
 export type {
     Album,
     Artist,
+    Book,
+    BookDetail,
+    BookFile,
+    BookProgress,
+    Chapter,
     Item,
     Playlist,
     Progress,

@@ -4,12 +4,14 @@
   import { player } from "./player.svelte";
   import { createPlaylist, importPlaylists, pl } from "./playlists.svelte";
   import { drag } from "./dragTracks.svelte";
+  import { help } from "./shortcuts.svelte";
 
   const items: { kind: View["kind"]; label: string; icon: IconName; also?: View["kind"][] }[] = [
     { kind: "queue", label: "Now playing", icon: "queue" },
     { kind: "songs", label: "Songs", icon: "songs" },
     { kind: "artists", label: "Artists", icon: "artist", also: ["artist"] },
     { kind: "albums", label: "Albums", icon: "album", also: ["album"] },
+    { kind: "books", label: "Audiobooks", icon: "book", also: ["book", "bookfolders"] },
     { kind: "folders", label: "Folders", icon: "folder" },
   ];
   const active = (it: (typeof items)[number]) => lib.view.kind === it.kind || !!it.also?.includes(lib.view.kind);
@@ -66,6 +68,7 @@
         {lib.count.toLocaleString()} tracks
       {/if}
     </span>
+    <button class="icon-btn help" class:on={help.open} title="About and help (?)" aria-label="About and help" onclick={() => (help.open = true)}>?</button>
     <button class="icon-btn" class:on={lib.view.kind === "settings"} title="Settings" onclick={() => go({ kind: "settings" }, true)}>
       <Icon name="settings" size={16} />
     </button>
@@ -179,6 +182,18 @@
   }
   .status .icon-btn {
     color: var(--muted);
+  }
+  .help {
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    display: grid;
+    place-items: center;
+    border: 1.5px solid currentColor;
+    border-radius: 50%;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1;
   }
   .status .icon-btn:hover,
   .status .icon-btn.on {

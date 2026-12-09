@@ -35,11 +35,39 @@ const (
 
 // UIService switches between the full window and the floating mini bar.
 type UIService struct {
+	// Version is the app's version, set from the build; MpvVersion reports
+	// libmpv's. Both are shown in About.
+	Version    string
+	MpvVersion func() string
+
 	cfg  *config.Store
 	mu   sync.Mutex
 	main *application.WebviewWindow
 	mini *application.WebviewWindow
 	mode string
+}
+
+// About is what the About box shows.
+type About struct {
+	Version    string `json:"version"`
+	MpvVersion string `json:"mpvVersion"`
+	Platform   string `json:"platform"` // e.g. "linux/amd64"
+	Repo       string `json:"repo"`
+}
+
+// RepoURL is the project's home page.
+const RepoURL = "https://github.com/devinthemtn/katMusic"
+
+// About returns the version and project link.
+func (u *UIService) About() About {
+	a := About{Version: u.Version, Platform: runtime.GOOS + "/" + runtime.GOARCH, Repo: RepoURL}
+	if a.Version == "" {
+		a.Version = "dev"
+	}
+	if u.MpvVersion != nil {
+		a.MpvVersion = u.MpvVersion()
+	}
+	return a
 }
 
 // NewUIService creates the service; call AttachWindows once the windows exist.

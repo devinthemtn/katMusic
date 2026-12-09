@@ -1,55 +1,79 @@
 <script lang="ts">
-  import { LibraryService } from "../../../bindings/katmusic/services";
+  import { BookService, LibraryService } from "../../../bindings/katmusic/services";
   import Icon from "../Icon.svelte";
   import ViewHeader from "../ViewHeader.svelte";
-  import { lib } from "../library.svelte";
+  import { back, lib } from "../library.svelte";
+  import { bk } from "../books.svelte";
   import { call } from "../player.svelte";
+
+  // books: manage audiobook folders instead of music folders
+  let { books = false }: { books?: boolean } = $props();
+  const svc = $derived(books ? BookService : LibraryService);
+  const folders = $derived(books ? bk.folders : lib.folders);
+  const scan = $derived(books ? bk.scan : lib.scan);
+  const t = $derived(
+    books
+      ? {
+          title: "Audiobook folders",
+          sub: "Each folder of audio files (or each .m4b) inside these is a book.",
+          empty: "No audiobook folders yet.",
+          add: "Add your audiobook folder",
+          hint: "Removing a folder forgets its books and where you were in them; your files are not touched.",
+        }
+      : {
+          title: "Music folders",
+          sub: "katMusic indexes these folders and watches them for changes.",
+          empty: "No music folders yet.",
+          add: "Add your music folder",
+          hint: `${lib.count.toLocaleString()} tracks indexed. Removing a folder only removes it from the library; your files are not touched.`,
+        },
+  );
 
   const isWslMount = (p: string) => /^\/mnt\/[a-z]\//.test(p);
 </script>
 
-<ViewHeader title="Music folders" subtitle="katMusic indexes these folders and watches them for changes.">
+<ViewHeader title={t.title} subtitle={t.sub} onback={books ? back : undefined}>
   {#snippet actions()}
-    <button class="btn" onclick={() => call(LibraryService.ChooseFolder())}><Icon name="add" size={16} /> Add folder</button>
-    <button class="btn" disabled={lib.scan.running || !lib.folders.length} onclick={() => call(LibraryService.Rescan())}>
+    <button class="btn" onclick={() => call(svc.ChooseFolder())}><Icon name="add" size={16} /> Add folder</button>
+    <button class="btn" disabled={scan.running || !folders.length} onclick={() => call(svc.Rescan())}>
       <Icon name="refresh" size={16} /> Rescan
     </button>
   {/snippet}
 </ViewHeader>
 
 <div class="body scroll pad">
-  {#if lib.scan.running}
+  {#if scan.running}
     <div class="progress">
       <div class="label">
-        Scanning {lib.scan.folder}…
-        {lib.scan.total ? `reading tags ${lib.scan.done.toLocaleString()} / ${lib.scan.total.toLocaleString()}` : `${lib.scan.found.toLocaleString()} files found`}
+        Scanning {scan.folder}…
+        {scan.total ? `reading tags ${scan.done.toLocaleString()} / ${scan.total.toLocaleString()}` : `${scan.found.toLocaleString()} files found`}
       </div>
-      <div class="bar"><div class="fill" style:width="{lib.scan.total ? (lib.scan.done / lib.scan.total) * 100 : 0}%"></div></div>
+      <div class="bar"><div class="fill" style:width="{scan.total ? (scan.done / scan.total) * 100 : 0}%"></div></div>
     </div>
   {/if}
 
-  {#if lib.folders.length === 0}
+  {#if folders.length === 0}
     <div class="empty">
-      <Icon name="folder" size={44} />
-      <p>No music folders yet.</p>
-      <button class="btn" onclick={() => call(LibraryService.ChooseFolder())}><Icon name="add" size={16} /> Add your music folder</button>
+      <Icon name={books ? "book" : "folder"} size={44} />
+      <p>{t.empty}</p>
+      <button class="btn" onclick={() => call(svc.ChooseFolder())}><Icon name="add" size={16} /> {t.add}</button>
     </div>
   {:else}
     <ul class="folders">
-      {#each lib.folders as f (f)}
+      {#each folders as f (f)}
         <li>
           <Icon name="folder" size={18} />
           <span class="path" title={f}>{f}</span>
           {#if isWslMount(f)}
             <span class="note" title="Windows drives mounted in WSL don't report file changes. Use Rescan after adding music.">no live updates</span>
           {/if}
-          <button class="icon-btn" title="Remove from library (files are not deleted)" onclick={() => call(LibraryService.RemoveFolder(f))}>
+          <button class="icon-btn" title="Remove from library (files are not deleted)" onclick={() => call(svc.RemoveFolder(f))}>
             <Icon name="close" size={16} />
           </button>
         </li>
       {/each}
     </ul>
-    <p class="hint">{lib.count.toLocaleString()} tracks indexed. Removing a folder only removes it from the library; your files are not touched.</p>
+    <p class="hint">{t.hint}</p>
   {/if}
 </div>
 

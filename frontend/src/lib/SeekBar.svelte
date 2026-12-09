@@ -2,22 +2,24 @@
   import { PlayerService } from "../../bindings/katmusic/services";
   import { call, player } from "./player.svelte";
 
-  // thin: a 2px line that grows on hover (mini bar); otherwise a normal slider
-  let { thin = false }: { thin?: boolean } = $props();
+  // thin: a 2px line that grows on hover (mini bar); otherwise a normal slider.
+  // start/length limit the bar to part of the file (an audiobook chapter).
+  let { thin = false, start = 0, length = 0 }: { thin?: boolean; start?: number; length?: number } = $props();
+  const span = $derived(length > 0 ? length : player.duration);
 
   let dragging = $state(false);
   let dragValue = $state(0);
   let bar: HTMLDivElement;
 
-  const value = $derived(dragging ? dragValue : player.pos);
-  const pct = $derived(player.duration > 0 ? Math.min(100, (value / player.duration) * 100) : 0);
+  const value = $derived(dragging ? dragValue : player.pos - start);
+  const pct = $derived(span > 0 ? Math.min(100, Math.max(0, (value / span) * 100)) : 0);
 
   function posFromEvent(e: PointerEvent): number {
     const r = bar.getBoundingClientRect();
-    return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * player.duration;
+    return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * span;
   }
   function down(e: PointerEvent) {
-    if (!player.duration) return;
+    if (!span) return;
     e.stopPropagation();
     bar.setPointerCapture(e.pointerId);
     dragging = true;
@@ -29,7 +31,7 @@
   function up(e: PointerEvent) {
     if (!dragging) return;
     dragging = false;
-    const v = posFromEvent(e);
+    const v = start + posFromEvent(e);
     player.pos = v;
     call(PlayerService.Seek(v));
   }
@@ -46,7 +48,7 @@
   role="slider"
   aria-label="Seek"
   aria-valuemin={0}
-  aria-valuemax={player.duration}
+  aria-valuemax={span}
   aria-valuenow={value}
   tabindex="-1"
 >

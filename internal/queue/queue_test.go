@@ -222,3 +222,21 @@ func TestInsertNextEmptyAndUnselected(t *testing.T) {
 		t.Errorf("unselected: list %v", list)
 	}
 }
+
+func TestCurrentIndexAndLen(t *testing.T) {
+	q := newSeeded(7)
+	if q.CurrentIndex() != -1 || q.Len() != 0 {
+		t.Fatalf("empty: %d %d", q.CurrentIndex(), q.Len())
+	}
+	q.Set([]Track{{Path: "a"}, {Path: "b"}, {Path: "c"}, {Path: "d"}}, 2)
+	q.SetShuffle(true)
+	for range 6 {
+		if got, want := q.CurrentIndex(), q.Snapshot().Current; got != want {
+			t.Fatalf("CurrentIndex %d, Snapshot %d", got, want)
+		}
+		q.Next(false)
+	}
+	if q.Len() != 4 {
+		t.Errorf("Len %d", q.Len())
+	}
+}

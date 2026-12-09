@@ -26,6 +26,8 @@ type Watcher struct {
 	fw       *fsnotify.Watcher
 	onChange func()
 	ctx      context.Context
+	// index, if set, replaces the music indexing of a batch (book folders)
+	index func(changed []string) error
 
 	mu      sync.Mutex
 	files   map[string]struct{} // changed or removed paths
@@ -37,17 +39,46 @@ type Watcher struct {
 // Watch starts watching every library folder. onChange is called (from a
 // background goroutine) after a batch of changes has been indexed.
 func (l *Library) Watch(ctx context.Context, onChange func()) (*Watcher, error) {
+	folders, err := l.Folders()
+	if err != nil {
+		return nil, err
+	}
+	return l.newWatcher(ctx, folders, onChange, nil)
+}
+
+// WatchBooks starts watching every audiobook folder; a change rescans the
+// audiobook folder it is in (books whose files didn't change are skipped).
+func (l *Library) WatchBooks(ctx context.Context, probe ChapterProber, onChange func()) (*Watcher, error) {
+	folders, err := l.BookFolders()
+	if err != nil {
+		return nil, err
+	}
+	return l.newWatcher(ctx, folders, onChange, func(changed []string) error {
+		roots, err := l.BookFolders()
+		if err != nil {
+			return err
+		}
+		for _, root := range roots {
+			for _, c := range changed {
+				if c == root || isUnder(c, root) {
+					if err := l.ScanBookFolder(ctx, root, probe, nil); err != nil {
+						return err
+					}
+					break
+				}
+			}
+		}
+		return nil
+	})
+}
+
+func (l *Library) newWatcher(ctx context.Context, folders []string, onChange func(), index func([]string) error) (*Watcher, error) {
 	fw, err := fsnotify.NewWatcher()
 	if err != nil {
 		return nil, err
 	}
-	w := &Watcher{lib: l, fw: fw, onChange: onChange, ctx: ctx,
+	w := &Watcher{lib: l, fw: fw, onChange: onChange, ctx: ctx, index: index,
 		files: map[string]struct{}{}, dirs: map[string]struct{}{}}
-	folders, err := l.Folders()
-	if err != nil {
-		fw.Close()
-		return nil, err
-	}
 	for _, f := range folders {
 		w.AddFolder(f)
 	}
@@ -152,6 +183,15 @@ func (w *Watcher) flush() {
 	w.dirs = map[string]struct{}{}
 	w.mu.Unlock()
 
+	if w.index != nil {
+		if err := w.index(append(files, dirs...)); err != nil {
+			slog.Warn("indexing changed books", "err", err)
+		}
+		if w.onChange != nil && (len(files) > 0 || len(dirs) > 0) {
+			w.onChange()
+		}
+		return
+	}
 	if err := w.lib.UpdateFiles(w.ctx, files); err != nil {
 		slog.Warn("indexing changed files", "err", err)
 	}

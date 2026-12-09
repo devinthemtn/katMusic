@@ -63,6 +63,13 @@
       </div>
       <button class="btn" onclick={() => go({ kind: "folders" })}><Icon name="folder" size={16} /> Manage folders</button>
     </div>
+    <div class="row">
+      <div class="label">
+        Audiobook folders
+        <small>Kept apart from music. Each folder of files, or each .m4b, is a book; katMusic remembers where you left off.</small>
+      </div>
+      <button class="btn" onclick={() => go({ kind: "bookfolders" })}><Icon name="book" size={16} /> Manage folders</button>
+    </div>
   </section>
 </div>
 

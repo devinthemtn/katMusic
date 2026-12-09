@@ -134,6 +134,24 @@ func (q *Queue) Current() (Track, bool) {
 	return q.currentLocked()
 }
 
+// CurrentIndex returns the index into the tracks of the current track, -1 if
+// none. Cheaper than Snapshot().Current, which copies the tracks.
+func (q *Queue) CurrentIndex() int {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if q.pos < 0 || q.pos >= len(q.order) {
+		return -1
+	}
+	return q.order[q.pos]
+}
+
+// Len returns the number of tracks.
+func (q *Queue) Len() int {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return len(q.tracks)
+}
+
 func (q *Queue) currentLocked() (Track, bool) {
 	if q.pos < 0 || q.pos >= len(q.order) {
 		return Track{}, false

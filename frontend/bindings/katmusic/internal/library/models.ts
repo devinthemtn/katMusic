@@ -23,6 +23,113 @@ export interface Artist {
 }
 
 /**
+ * Book is a row of the Audiobooks view.
+ */
+export interface Book {
+    "id": number;
+    "path": string;
+    "title": string;
+    "author": string;
+
+    /**
+     * an audio file; /art?path= finds its cover
+     */
+    "coverPath": string;
+    "duration": number;
+
+    /**
+     * unix seconds
+     */
+    "addedAt": number;
+    "files": number;
+    "chapters": number;
+    "progress": BookProgress;
+}
+
+/**
+ * BookDetail is a book with its files and chapters.
+ */
+export interface BookDetail {
+    "id": number;
+    "path": string;
+    "title": string;
+    "author": string;
+
+    /**
+     * an audio file; /art?path= finds its cover
+     */
+    "coverPath": string;
+    "duration": number;
+
+    /**
+     * unix seconds
+     */
+    "addedAt": number;
+    "files": number;
+    "chapters": number;
+    "progress": BookProgress;
+    "fileList": BookFile[] | null;
+    "chapterList": Chapter[] | null;
+}
+
+/**
+ * BookFile is one audio file of a book.
+ */
+export interface BookFile {
+    "path": string;
+    "title": string;
+    "duration": number;
+}
+
+/**
+ * BookProgress is where a book was left off.
+ */
+export interface BookProgress {
+    "filePos": number;
+
+    /**
+     * seconds into file FilePos
+     */
+    "position": number;
+
+    /**
+     * seconds into the whole book
+     */
+    "offset": number;
+    "speed": number;
+    "finished": boolean;
+    "started": boolean;
+
+    /**
+     * unix seconds, 0 if never played
+     */
+    "updatedAt": number;
+}
+
+/**
+ * Chapter is a chapter of a book.
+ */
+export interface Chapter {
+    "title": string;
+    "filePos": number;
+
+    /**
+     * seconds into the file
+     */
+    "start": number;
+
+    /**
+     * seconds
+     */
+    "length": number;
+
+    /**
+     * seconds into the whole book
+     */
+    "offset": number;
+}
+
+/**
  * Item is one playlist entry. Tags come from the library when the file is
  * indexed, otherwise from what was stored when it was added.
  */

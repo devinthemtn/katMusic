@@ -48,6 +48,7 @@ jobs:
         run: |
           npm ci
           npx svelte-check --tsconfig ./tsconfig.json --fail-on-warnings
+          node scripts/bookmath.test.ts
           npm run build
 
       - name: Go vet (Linux and Windows)

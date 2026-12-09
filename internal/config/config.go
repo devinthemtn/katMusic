@@ -29,6 +29,12 @@ type Session struct {
 	Position float64       `json:"position"`
 	Shuffle  bool          `json:"shuffle"`
 	Repeat   queue.Repeat  `json:"repeat"`
+	// Context is "" for music, or "book:<id>" when an audiobook was playing.
+	Context string  `json:"context,omitempty"`
+	Speed   float64 `json:"speed,omitempty"`
+	// the music queue's shuffle/repeat, put back after the book
+	MusicShuffle bool         `json:"musicShuffle,omitempty"`
+	MusicRepeat  queue.Repeat `json:"musicRepeat,omitempty"`
 }
 
 // Config is the whole settings file.

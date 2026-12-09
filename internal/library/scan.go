@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sync"
 	"time"
 
@@ -69,7 +70,11 @@ func (l *Library) ScanFolder(ctx context.Context, dir string, progress func(Prog
 		report(p)
 	}()
 
-	// 1. Walk the folder.
+	// 1. Walk the folder (audiobook folders inside it belong to the books).
+	bookDirs, err := l.BookFolders()
+	if err != nil {
+		return err
+	}
 	var files []fileInfo
 	lastReport := time.Now()
 	walkErr := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
@@ -83,7 +88,7 @@ func (l *Library) ScanFolder(ctx context.Context, dir string, progress func(Prog
 			return ctx.Err()
 		}
 		if d.IsDir() {
-			if path != dir && isHidden(d.Name()) {
+			if path != dir && (isHidden(d.Name()) || slices.Contains(bookDirs, path)) {
 				return filepath.SkipDir
 			}
 			return nil
@@ -155,7 +160,14 @@ func (l *Library) UpdateFiles(ctx context.Context, paths []string) error {
 	defer l.scanMu.Unlock()
 	byFolder := map[int64][]fileInfo{}
 	var gone []string
+	bookDirs, err := l.BookFolders()
+	if err != nil {
+		return err
+	}
 	for _, path := range paths {
+		if slices.ContainsFunc(bookDirs, func(b string) bool { return path == b || isUnder(path, b) }) {
+			continue
+		}
 		info, err := os.Stat(path)
 		if err != nil {
 			gone = append(gone, path)

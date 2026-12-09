@@ -39,6 +39,7 @@ type MediaBridge struct {
 // before the app runs; call Start once it has started.
 func NewMediaBridge(p *PlayerService, ui *UIService, cacheDir string) *MediaBridge {
 	b := &MediaBridge{player: p, ui: ui, artCache: filepath.Join(cacheDir, "art")}
+	go pruneArtCache(b.artCache, artCacheMaxAge)
 	ObservePlayer(p, b)
 	return b
 }
@@ -200,10 +201,14 @@ func (b *MediaBridge) cacheEmbeddedArt(path string) string {
 	if ext == "" {
 		ext = "jpg"
 	}
+	// keyed by the picture, so an album's tracks share one file and a
+	// changed cover gets a new one
 	h := fnv.New64a()
-	h.Write([]byte(path))
+	h.Write(t.Picture.Data)
 	file := filepath.Join(b.artCache, fmt.Sprintf("%x.%s", h.Sum64(), strings.TrimPrefix(ext, ".")))
 	if _, err := os.Stat(file); err == nil {
+		now := time.Now()
+		os.Chtimes(file, now, now) // still in use: keep it past pruneArtCache
 		return file
 	}
 	if err := os.MkdirAll(b.artCache, 0o755); err != nil {
@@ -213,6 +218,24 @@ func (b *MediaBridge) cacheEmbeddedArt(path string) string {
 		return ""
 	}
 	return file
+}
+
+// artCacheMaxAge: cached covers not used for this long are deleted at startup.
+const artCacheMaxAge = 60 * 24 * time.Hour
+
+// pruneArtCache deletes cached covers older than maxAge (by modification
+// time, which cacheEmbeddedArt refreshes on use).
+func pruneArtCache(dir string, maxAge time.Duration) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	cutoff := time.Now().Add(-maxAge)
+	for _, e := range entries {
+		if info, err := e.Info(); err == nil && !e.IsDir() && info.ModTime().Before(cutoff) {
+			os.Remove(filepath.Join(dir, e.Name()))
+		}
+	}
 }
 
 // waitForWindow returns the main window's native handle on Windows, waiting

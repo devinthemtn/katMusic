@@ -58,6 +58,51 @@ var migrations = []string{
 	// 3: durations are read from file headers during the scan. probed marks
 	// tracks read since then, so older rows are re-read once to fill them in.
 	`ALTER TABLE tracks ADD COLUMN probed INTEGER NOT NULL DEFAULT 0;`,
+	// 4: audiobooks, kept apart from music: their own folders, books made of
+	// files, chapters flattened across a book's files, and where each book
+	// was left off.
+	`CREATE TABLE book_folders (
+		id   INTEGER PRIMARY KEY,
+		path TEXT NOT NULL UNIQUE
+	);
+	CREATE TABLE books (
+		id         INTEGER PRIMARY KEY,
+		folder_id  INTEGER NOT NULL REFERENCES book_folders(id) ON DELETE CASCADE,
+		path       TEXT NOT NULL UNIQUE, -- the book's directory, or its only file
+		title      TEXT NOT NULL DEFAULT '',
+		author     TEXT NOT NULL DEFAULT '',
+		cover_path TEXT NOT NULL DEFAULT '', -- an audio file; /art finds its cover
+		duration   REAL NOT NULL DEFAULT 0,
+		added_at   INTEGER NOT NULL DEFAULT (unixepoch())
+	);
+	CREATE TABLE book_files (
+		book_id  INTEGER NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+		position INTEGER NOT NULL,
+		path     TEXT NOT NULL,
+		title    TEXT NOT NULL DEFAULT '',
+		duration REAL NOT NULL DEFAULT 0,
+		mtime    INTEGER NOT NULL,
+		size     INTEGER NOT NULL,
+		PRIMARY KEY (book_id, position)
+	);
+	CREATE INDEX book_files_path ON book_files(path);
+	CREATE TABLE book_chapters (
+		book_id  INTEGER NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+		idx      INTEGER NOT NULL,
+		title    TEXT NOT NULL DEFAULT '',
+		file_pos INTEGER NOT NULL, -- which book_files row
+		start    REAL NOT NULL,    -- seconds into that file
+		length   REAL NOT NULL,
+		PRIMARY KEY (book_id, idx)
+	);
+	CREATE TABLE book_progress (
+		book_id    INTEGER PRIMARY KEY REFERENCES books(id) ON DELETE CASCADE,
+		file_pos   INTEGER NOT NULL DEFAULT 0,
+		position   REAL NOT NULL DEFAULT 0,
+		speed      REAL NOT NULL DEFAULT 1,
+		finished   INTEGER NOT NULL DEFAULT 0,
+		updated_at INTEGER NOT NULL DEFAULT (unixepoch())
+	);`,
 }
 
 // Open opens (creating if needed) the library database at path and migrates it.

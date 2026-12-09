@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
+	"sync"
+	"sync/atomic"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
@@ -20,12 +22,15 @@ const (
 	EventPosition = "player:position"
 	EventQueue    = "queue:changed"
 	EventError    = "player:error"
+	EventSleep    = "player:sleep"
 )
 
 // NowPlaying is the player status plus the current track.
 type NowPlaying struct {
 	player.Status
 	Track *queue.Track `json:"track"`
+	// Context is "" for music, or "book:<id>" while an audiobook plays.
+	Context string `json:"context"`
 }
 
 // Position is sent about four times a second while playing.
@@ -44,6 +49,46 @@ type PlayerService struct {
 	OnDuration func(path string, d float64)
 	observers  []PlayerObserver
 	lastDur    string // path whose duration was last reported
+	books      BookController
+	errRun     atomic.Int32 // files that failed to play in a row
+
+	mu           sync.Mutex
+	ctx          string       // see NowPlaying.Context
+	musicShuffle bool         // music's shuffle/repeat, kept while a book plays
+	musicRepeat  queue.Repeat //
+	sleep        sleepState
+}
+
+// BookController drives playback while an audiobook is the context: next,
+// previous and skipping move by chapter and across the book's files.
+type BookController interface {
+	NextChapter() error
+	PrevChapter() error
+	SkipBy(offset float64) error
+	// ChapterRemaining is the media time left in the current chapter, and
+	// whether the chapter ends where its file ends.
+	ChapterRemaining() (left float64, fileEnd, ok bool)
+	Ended() // the book's last file played to the end
+	Save()  // record where the book is now
+	Leave() // Save, then forget the book: music takes over
+}
+
+// MpvVersion returns libmpv's version, "" before the player has started.
+// (A function, so it isn't bound to the frontend.)
+func MpvVersion(s *PlayerService) string {
+	if s.p == nil {
+		return ""
+	}
+	return s.p.MpvVersion()
+}
+
+// AttachBooks hands chapter navigation to b while a book plays, and lets b
+// follow playback to save each book's position. Call before the app runs.
+// (A function, so it isn't bound to the frontend.)
+func AttachBooks(s *PlayerService, b *BookService) {
+	h := bookHooks{b}
+	s.books = h
+	s.observers = append(s.observers, h)
 }
 
 // NewPlayerService creates the service. mpv starts in ServiceStartup.
@@ -56,10 +101,11 @@ func (s *PlayerService) ServiceStartup(ctx context.Context, _ application.Servic
 	p, err := player.New(player.Callbacks{
 		OnStatus: func(st player.Status) {
 			if !st.Idle && st.Path != "" && st.Duration > 0 {
+				s.errRun.Store(0) // a file opened fine
 				s.q.UpdateDuration(st.Path, st.Duration)
 				if s.OnDuration != nil && s.lastDur != st.Path {
 					s.lastDur = st.Path
-					s.OnDuration(st.Path, st.Duration)
+					go s.OnDuration(st.Path, st.Duration) // a DB write: not on mpv's event loop
 				}
 			}
 			np := s.nowPlaying(st)
@@ -78,7 +124,7 @@ func (s *PlayerService) ServiceStartup(ctx context.Context, _ application.Servic
 		OnError: func(path string, err error) {
 			slog.Warn("playback error", "path", path, "err", err)
 			emit(EventError, fmt.Sprintf("Cannot play %s: %v", path, err))
-			go s.advance(true)
+			go s.skipBroken()
 		},
 	})
 	if err != nil {
@@ -89,6 +135,14 @@ func (s *PlayerService) ServiceStartup(ctx context.Context, _ application.Servic
 	c := s.cfg.Get()
 	p.SetVolume(c.Volume)
 	sess := c.Session
+	s.ctx = sess.Context
+	s.musicShuffle, s.musicRepeat = sess.MusicShuffle, sess.MusicRepeat
+	if s.musicRepeat == "" {
+		s.musicRepeat = queue.RepeatOff
+	}
+	if sess.Context != "" && sess.Speed > 0 {
+		p.SetSpeed(sess.Speed)
+	}
 	if len(sess.Queue) > 0 {
 		s.q.Set(sess.Queue, sess.Current)
 		s.q.SetShuffle(sess.Shuffle)
@@ -108,19 +162,40 @@ func (s *PlayerService) ServiceShutdown() error {
 	if s.p == nil {
 		return nil
 	}
+	ctx := s.context()
+	if ctx != "" && s.books != nil {
+		s.books.Save()
+	}
 	snap := s.q.Snapshot()
 	st := s.p.Status()
 	pos := s.p.Position()
+	s.mu.Lock()
+	vol := st.Volume
+	if s.sleep.fadeFrom > 0 { // quitting mid-fade: keep the real volume
+		vol = s.sleep.fadeFrom
+	}
+	s.endSleepLocked(false) // before mpv closes
+	musicShuffle, musicRepeat := s.musicShuffle, s.musicRepeat
+	s.mu.Unlock()
 	s.cfg.Update(func(c *config.Config) {
-		c.Volume = st.Volume
+		c.Volume = vol
 		c.Session = config.Session{
-			Queue:    snap.Tracks,
-			Current:  snap.Current,
-			Position: pos,
-			Shuffle:  snap.Shuffle,
-			Repeat:   snap.Repeat,
+			Queue:        snap.Tracks,
+			Current:      snap.Current,
+			Position:     pos,
+			Shuffle:      snap.Shuffle,
+			Repeat:       snap.Repeat,
+			Context:      ctx,
+			Speed:        st.Speed,
+			MusicShuffle: musicShuffle,
+			MusicRepeat:  musicRepeat,
 		}
 	})
+	// Saved here: the app's OnShutdown hooks run before services stop, so
+	// a save there would miss the session.
+	if err := s.cfg.Save(); err != nil {
+		slog.Error("saving the session", "err", err)
+	}
 	s.p.Close()
 	return nil
 }
@@ -145,6 +220,7 @@ func (s *PlayerService) PlayPaths(paths []string, start int) error {
 	if len(files) == 0 {
 		return fmt.Errorf("no playable audio files")
 	}
+	s.leaveBook()
 	tracks := make([]queue.Track, len(files))
 	for i, f := range files {
 		tracks[i] = meta.Track(f)
@@ -161,6 +237,7 @@ func (s *PlayerService) Enqueue(paths []string) error {
 	if len(files) == 0 {
 		return fmt.Errorf("no playable audio files")
 	}
+	s.leaveBook()
 	tracks := make([]queue.Track, len(files))
 	for i, f := range files {
 		tracks[i] = meta.Track(f)
@@ -179,6 +256,7 @@ func (s *PlayerService) PlayTracks(tracks []queue.Track, start int) error {
 	if len(tracks) == 0 {
 		return nil
 	}
+	s.leaveBook()
 	s.q.Set(tracks, max(0, min(start, len(tracks)-1)))
 	s.queueChanged()
 	return s.playCurrent()
@@ -189,6 +267,7 @@ func (s *PlayerService) EnqueueTracks(tracks []queue.Track) error {
 	if len(tracks) == 0 {
 		return nil
 	}
+	s.leaveBook()
 	wasEmpty := s.q.Append(tracks...)
 	s.queueChanged()
 	if wasEmpty {
@@ -202,6 +281,7 @@ func (s *PlayerService) PlayNext(tracks []queue.Track) error {
 	if len(tracks) == 0 {
 		return nil
 	}
+	s.leaveBook()
 	wasEmpty := s.q.InsertNext(tracks...)
 	s.queueChanged()
 	if wasEmpty {
@@ -257,11 +337,20 @@ func (s *PlayerService) TogglePause() error {
 	return s.p.TogglePause()
 }
 
-// Next skips to the next track.
-func (s *PlayerService) Next() error { return s.advance(false) }
+// Next skips to the next track (the next chapter in a book).
+func (s *PlayerService) Next() error {
+	if b := s.bookCtl(); b != nil {
+		return b.NextChapter()
+	}
+	return s.advance(false)
+}
 
-// Prev restarts the track if more than 3 s in, otherwise goes back one.
+// Prev restarts the track if more than 3 s in, otherwise goes back one
+// (chapters, in a book).
 func (s *PlayerService) Prev() error {
+	if b := s.bookCtl(); b != nil {
+		return b.PrevChapter()
+	}
 	if s.p.Position() > 3 {
 		return s.p.Seek(0)
 	}
@@ -284,8 +373,12 @@ func (s *PlayerService) JumpTo(i int) error {
 // RemoveAt removes the i-th queue entry.
 func (s *PlayerService) RemoveAt(i int) error { return s.RemoveMany([]int{i}) }
 
-// RemoveMany removes several queue entries by index.
+// RemoveMany removes several queue entries by index. A book's files can't be
+// removed: the queue is the book while it plays.
 func (s *PlayerService) RemoveMany(indices []int) error {
+	if s.context() != "" {
+		return fmt.Errorf("an audiobook's files can't be removed from the queue")
+	}
 	sorted := slices.Clone(indices)
 	slices.Sort(sorted)
 	sorted = slices.Compact(sorted)
@@ -308,6 +401,7 @@ func (s *PlayerService) RemoveMany(indices []int) error {
 
 // ClearQueue stops playback and empties the queue.
 func (s *PlayerService) ClearQueue() error {
+	s.leaveBook()
 	s.q.Clear()
 	s.queueChanged()
 	return s.p.Stop()
@@ -327,8 +421,12 @@ func (s *PlayerService) Pause() error { return s.p.SetPaused(true) }
 // Stop unloads the track but keeps the queue; Play starts it again.
 func (s *PlayerService) Stop() error { return s.p.Stop() }
 
-// SeekBy moves by offset seconds. Seeking past the end skips to the next track.
+// SeekBy moves by offset seconds. Seeking past the end skips to the next
+// track; in a book it moves across the book's files.
 func (s *PlayerService) SeekBy(offset float64) error {
+	if b := s.bookCtl(); b != nil {
+		return b.SkipBy(offset)
+	}
 	st := s.p.Status()
 	if st.Idle {
 		return nil
@@ -349,26 +447,73 @@ func (s *PlayerService) SetVolume(v float64) error { return s.p.SetVolume(v) }
 // SetMuted mutes or unmutes.
 func (s *PlayerService) SetMuted(m bool) error { return s.p.SetMuted(m) }
 
-// SetShuffle turns shuffle on or off.
+// SetShuffle turns shuffle on or off (books always play in order).
 func (s *PlayerService) SetShuffle(on bool) {
+	if s.context() != "" {
+		return
+	}
 	s.q.SetShuffle(on)
 	s.queueChanged()
 }
 
 // SetRepeat sets the repeat mode: "off", "all" or "one".
 func (s *PlayerService) SetRepeat(mode string) {
+	if s.context() != "" {
+		return
+	}
 	s.q.SetRepeat(queue.Repeat(mode))
 	s.queueChanged()
 }
 
 // ---- internals ----
 
+// skipBroken moves past a file that couldn't be played. When every file in
+// the queue has failed in a row (a missing drive, say) it stops, rather than
+// going round forever with repeat on.
+func (s *PlayerService) skipBroken() {
+	if n := int(s.errRun.Add(1)); n >= s.q.Len() {
+		s.errRun.Store(0)
+		s.p.Stop()
+		emit(EventError, "Stopped: none of the queued files could be played")
+		return
+	}
+	if _, ok := s.q.Next(false); !ok { // like "next": repeat-one doesn't retry it
+		s.queueChanged()
+		s.p.Stop()
+		return
+	}
+	s.queueChanged()
+	if err := s.playCurrent(); err != nil {
+		slog.Warn("playing the next file", "err", err)
+	}
+}
+
 // advance moves to the next track; auto means the previous one finished.
 func (s *PlayerService) advance(auto bool) error {
+	if auto && s.endOfFileSleep() {
+		// the sleep timer was waiting for this: move on, but paused
+		t, ok := s.q.Next(true)
+		s.queueChanged()
+		if !ok {
+			err := s.p.Stop()
+			if b := s.bookCtl(); b != nil {
+				b.Ended()
+			}
+			return err
+		}
+		if err := s.p.SetPaused(true); err != nil {
+			return err
+		}
+		return s.p.Load(t.Path, 0)
+	}
 	if _, ok := s.q.Next(auto); !ok {
 		if auto {
 			s.queueChanged()
-			return s.p.Stop()
+			err := s.p.Stop()
+			if b := s.bookCtl(); b != nil {
+				b.Ended()
+			}
+			return err
 		}
 		return nil
 	}
@@ -388,11 +533,76 @@ func (s *PlayerService) playCurrent() error {
 }
 
 func (s *PlayerService) nowPlaying(st player.Status) NowPlaying {
-	np := NowPlaying{Status: st}
+	np := NowPlaying{Status: st, Context: s.context()}
 	if t, ok := s.q.Current(); ok && !st.Idle {
 		np.Track = &t
 	}
 	return np
+}
+
+// context returns the playback context ("" for music).
+func (s *PlayerService) context() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.ctx
+}
+
+// bookCtl returns the book controller while a book is the context.
+func (s *PlayerService) bookCtl() BookController {
+	if s.books != nil && s.context() != "" {
+		return s.books
+	}
+	return nil
+}
+
+// playBook makes ctx (a book) the context and plays its files from
+// tracks[idx] at start seconds, at speed. Books play in order, so music's
+// shuffle and repeat are put aside until music plays again.
+func (s *PlayerService) playBook(ctx string, tracks []queue.Track, idx int, start, speed float64) error {
+	if len(tracks) == 0 {
+		return fmt.Errorf("the book has no files")
+	}
+	idx = max(0, min(idx, len(tracks)-1))
+	s.mu.Lock()
+	if s.ctx == "" {
+		snap := s.q.Snapshot()
+		s.musicShuffle, s.musicRepeat = snap.Shuffle, snap.Repeat
+	}
+	s.ctx = ctx
+	s.mu.Unlock()
+	s.cancelSleepAtEnd()
+	s.q.SetShuffle(false)
+	s.q.SetRepeat(queue.RepeatOff)
+	s.q.Set(tracks, idx)
+	s.queueChanged()
+	s.p.SetSpeed(speed)
+	if err := s.p.Load(tracks[idx].Path, start); err != nil {
+		return err
+	}
+	return s.p.SetPaused(false)
+}
+
+// leaveBook ends book playback before music plays: the book's position is
+// saved, its files leave the queue, and speed, shuffle and repeat go back to
+// music's.
+func (s *PlayerService) leaveBook() {
+	if s.context() == "" {
+		return
+	}
+	if s.books != nil {
+		s.books.Leave()
+	}
+	s.mu.Lock()
+	s.ctx = ""
+	shuffle, repeat := s.musicShuffle, s.musicRepeat
+	s.mu.Unlock()
+	s.cancelSleepAtEnd()
+	s.p.Stop()
+	s.p.SetSpeed(1)
+	s.q.Clear()
+	s.q.SetShuffle(shuffle)
+	s.q.SetRepeat(repeat)
+	s.queueChanged()
 }
 
 func (s *PlayerService) queueChanged() {
@@ -427,4 +637,5 @@ func init() {
 	application.RegisterEvent[queue.Snapshot](EventQueue)
 	application.RegisterEvent[string](EventError)
 	application.RegisterEvent[string](EventMode)
+	application.RegisterEvent[SleepStatus](EventSleep)
 }

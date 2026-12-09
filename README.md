@@ -18,6 +18,9 @@ Built with Go + [Wails v3](https://v3.wails.io) (Svelte + TypeScript UI) and [li
 | Media keys and OS media controls: MPRIS on Linux (desktop widgets, `playerctl`); on Windows the media overlay, Quick Settings and lock screen controls (SMTC, with cover art), falling back to global media-key hotkeys | |
 | Single instance; files opened from the file manager or command line play in the running window | |
 | Packages: Linux `.deb`, Windows installer with libmpv bundled; GitHub Actions CI and tagged releases | |
+| Audiobooks, kept apart from music in their own folders: a folder of files (CD1/CD2… joined up) or an `.m4b` is a book; chapters from markers in the files (m4b, MP3 ID3 CHAP, mka/ogg) or one per file; the place in every book is saved; per-book speed, −15 s / +30 s, previous/next and media keys move by chapter; "Continue listening", progress, finished | |
+| Sleep timer (music and books): after N minutes or at the end of the chapter/track, fading out | |
+| Keyboard shortcuts (Space, ←/→, Ctrl+←/→, Ctrl+↑/↓, M, Ctrl+F, Ctrl+Shift+M) and an About & help box (the `?` button, or `?` / F1) with the version | |
 
 See the design plan in `~/.claude/plans/` for the full roadmap.
 
@@ -45,6 +48,8 @@ task windows:package VERSION=x.y.z   # bin/katMusic-amd64-installer.exe (needs m
 
 All builds pass the `nocgo` tag (set in `Taskfile.yml`). With it, `go-mpv` loads libmpv at run time through purego instead of linking against it. Wails itself still uses cgo on Linux. To run plain `go` commands yourself, add `-tags nocgo`.
 
+The version shown in About comes from the build (`-ldflags "-X main.version=…"`, set from `VERSION` in the Taskfiles; dev builds show `…-dev`).
+
 ## Packaging and releases
 
 * **Linux `.deb`** (Ubuntu 24.04+ / Debian 13+): depends on `libmpv2`, GTK 4 and WebKitGTK 6. It installs `/usr/bin/katmusic` and a menu entry that also opens audio files.
@@ -52,8 +57,9 @@ All builds pass the `nocgo` tag (set in `Taskfile.yml`). With it, `go-mpv` loads
 * Both can be built on Linux/WSL, because the Windows build needs no cgo: `sudo apt install nsis p7zip-full`.
 * **`task install`** builds and installs for the OS it runs on:
   * Linux: installs the `.deb` with `sudo apt` (so it asks for your password).
-  * WSL: installs the Linux `.deb` *and* the Windows app. The Windows installer runs silently through interop, and closes a running Windows katMusic first. It also adds `~/.local/bin/katmusic-win`, which opens the Windows app from the WSL shell: `katmusic-win ~/Music/song.mp3` turns Linux paths into Windows paths and sends them to the open window if there is one.
+  * WSL: installs the Linux `.deb` *and* the Windows app. The Windows installer runs silently through interop, and closes a running Windows katMusic first. If one half fails, the other is still installed, and a summary at the end says which worked. It also adds `~/.local/bin/katmusic-win`, which opens the Windows app from the WSL shell: `katmusic-win ~/Music/song.mp3` turns Linux paths into Windows paths and sends them to the open window if there is one.
   * Windows: runs the installer silently (per user).
+* **Installing a published release instead of building:** `task install RELEASE=v0.1.0`, or `task install:release` for the latest. `scripts/fetch-release.sh` downloads the `.deb` and the Windows installer into `bin/release/<tag>/` and checks them against the release's `SHA256SUMS.txt` before anything is installed.
 * **CI** (`.github/workflows/ci.yml`): every push and PR runs vet (Linux and Windows), the tests and svelte-check, then builds both packages as workflow artifacts. Pushing a `v*` tag (for example `git tag v0.2.0 && git push --tags`) publishes them in a GitHub release, with the version taken from the tag.
 * The icon is drawn by `scripts/make-icon.py` (needs Pillow). `wails3 generate icons` turns it into `icon.ico`.
 * License: MIT (`LICENSE`). Bundled third-party software is listed in `THIRD_PARTY_NOTICES.txt`.
@@ -72,19 +78,20 @@ cd /mnt/c && KATMUSIC_SMTC_TEST=1 WSLENV=KATMUSIC_SMTC_TEST "$T/media.test.exe" 
 
 ```
 main.go                 app, the two windows, tray, mini-bar context menu
-services/               APIs bound to the frontend: PlayerService, UIService, LibraryService, PlaylistService;
+services/               APIs bound to the frontend: PlayerService (+ sleep timer), UIService, LibraryService,
+                        PlaylistService, BookService (audiobooks: hooks into the player for chapters/progress);
                         /art handler, MediaBridge (player → OS media controls), opening files from args
 internal/media/         MPRIS D-Bus server (Linux); SMTC through raw WinRT COM, media-key hotkey fallback (Windows)
-internal/player/        libmpv wrapper (audio only, property events)
+internal/player/        libmpv wrapper (audio only, property events); a silent prober that reads chapters
 internal/queue/         play order, shuffle, repeat
 internal/meta/          tag reading, durations from headers, audio file detection, folder expansion
 internal/config/        settings + session JSON in the user config dir
-internal/library/       SQLite index (library.db), scanner, fsnotify watcher, queries, playlists
+internal/library/       SQLite index (library.db), scanner, fsnotify watcher, queries, playlists, audiobooks
 internal/playlist/      M3U/M3U8 reading and writing
 frontend/src/           Svelte UI: FullView, MiniBar (window loaded at /#/mini)
 frontend/bindings/      generated TS bindings (wails3 generate bindings)
 build/                  icons, .desktop/nfpm (Linux), NSIS installer + version info (Windows)
-scripts/                fetch-libmpv.sh, make-icon.py
+scripts/                fetch-libmpv.sh, fetch-release.sh, install.sh, make-icon.py
 ```
 
 ## Mini bar and Linux/Wayland

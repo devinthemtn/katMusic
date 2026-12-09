@@ -1,0 +1,57 @@
+package player
+
+import (
+	"math"
+	"path/filepath"
+	"testing"
+	"time"
+)
+
+// Load with a start offset must work on every libmpv (0.37's loadfile has no
+// index argument). Silent output: runs in CI.
+func TestLoadAtPosition(t *testing.T) {
+	p, err := newPlayer(Callbacks{}, "null")
+	if err != nil {
+		t.Skipf("libmpv unavailable: %v", err)
+	}
+	defer p.Close()
+	file, err := filepath.Abs(filepath.Join("testdata", "chapters.m4b")) // the app passes absolute paths
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	waitPos := func(want float64) {
+		t.Helper()
+		deadline := time.Now().Add(5 * time.Second)
+		for time.Now().Before(deadline) {
+			if st := p.Status(); !st.Idle && math.Abs(p.Position()-want) < 0.3 {
+				return
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+		t.Fatalf("position %.2f (idle=%v), want ~%.2f", p.Position(), p.Status().Idle, want)
+	}
+	p.SetPaused(true)
+	if err := p.Load(file, 3.5); err != nil {
+		t.Fatal(err)
+	}
+	waitPos(3.5)
+	if st := p.Status(); st.Path != file {
+		t.Errorf("status path %q, want %q", st.Path, file)
+	}
+	// a later load without an offset starts at 0 again
+	if err := p.Load(file, 0); err != nil {
+		t.Fatal(err)
+	}
+	waitPos(0)
+	if err := p.SetSpeed(1.5); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	for p.Status().Speed != 1.5 && time.Now().Before(deadline) {
+		time.Sleep(20 * time.Millisecond)
+	}
+	if s := p.Status().Speed; s != 1.5 {
+		t.Errorf("speed %v", s)
+	}
+}

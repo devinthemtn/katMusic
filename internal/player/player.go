@@ -22,6 +22,7 @@ type Status struct {
 	Duration float64 `json:"duration"`
 	Volume   float64 `json:"volume"`
 	Muted    bool    `json:"muted"`
+	Speed    float64 `json:"speed"` // 1 = normal; pitch stays natural
 }
 
 // Callbacks are invoked from the player's event goroutine. They must not block.
@@ -53,10 +54,23 @@ const (
 	obsMute
 	obsIdle
 	obsPath
+	obsSpeed
 )
 
 // New creates and starts the player.
 func New(cb Callbacks) (*Player, error) {
+	ao := "pipewire,pulse,alsa,"
+	if runtime.GOOS == "windows" {
+		ao = "wasapi,"
+	}
+	return newPlayer(cb, ao)
+}
+
+// NewSilent creates a player with no audio output that still plays in real
+// time (mpv's "null" output), for tests.
+func NewSilent(cb Callbacks) (*Player, error) { return newPlayer(cb, "null") }
+
+func newPlayer(cb Callbacks, ao string) (*Player, error) {
 	m := mpv.New()
 	opts := [][2]string{
 		{"config", "no"},
@@ -66,15 +80,12 @@ func New(cb Callbacks) (*Player, error) {
 		{"idle", "yes"},
 		{"gapless-audio", "weak"},
 		{"replaygain", "track"},
+		{"hr-seek", "yes"}, // exact seeks: chapters start where they say
 		{"volume-max", "100"},
 		{"input-default-bindings", "no"},
 		{"ytdl", "no"},
 	}
-	if runtime.GOOS == "windows" {
-		opts = append(opts, [2]string{"ao", "wasapi,"})
-	} else {
-		opts = append(opts, [2]string{"ao", "pipewire,pulse,alsa,"})
-	}
+	opts = append(opts, [2]string{"ao", ao})
 	for _, o := range opts {
 		if err := m.SetOptionString(o[0], o[1]); err != nil {
 			m.TerminateDestroy()
@@ -98,6 +109,7 @@ func New(cb Callbacks) (*Player, error) {
 		{obsMute, "mute", mpv.FormatFlag},
 		{obsIdle, "idle-active", mpv.FormatFlag},
 		{obsPath, "path", mpv.FormatString},
+		{obsSpeed, "speed", mpv.FormatDouble},
 	}
 	for _, o := range observe {
 		if err := m.ObserveProperty(o.id, o.name, o.f); err != nil {
@@ -106,7 +118,7 @@ func New(cb Callbacks) (*Player, error) {
 		}
 	}
 
-	p := &Player{m: m, cb: cb, done: make(chan struct{}), status: Status{Idle: true, Volume: 100}}
+	p := &Player{m: m, cb: cb, done: make(chan struct{}), status: Status{Idle: true, Volume: 100, Speed: 1}}
 	go p.loop()
 	return p, nil
 }
@@ -120,12 +132,17 @@ func (p *Player) Close() {
 
 // Load starts playing path from the beginning (or from start seconds).
 func (p *Player) Load(path string, start float64) error {
-	args := []string{"loadfile", path, "replace"}
+	// The start position is set as an option rather than passed to loadfile:
+	// loadfile's arguments differ between mpv 0.37 (url flags options) and
+	// 0.38+ (url flags index options). "none" clears an earlier start.
+	v := "none"
 	if start > 0 {
-		// loadfile <url> <flags> <index> <options>
-		args = append(args, "-1", "start="+strconv.FormatFloat(start, 'f', 2, 64))
+		v = strconv.FormatFloat(start, 'f', 3, 64)
 	}
-	return p.m.Command(args)
+	if err := p.m.SetPropertyString("start", v); err != nil {
+		return fmt.Errorf("mpv start=%s: %w", v, err)
+	}
+	return p.m.Command([]string{"loadfile", path, "replace"})
 }
 
 // Stop unloads the current file.
@@ -152,6 +169,13 @@ func (p *Player) Seek(seconds float64) error {
 func (p *Player) SetVolume(v float64) error {
 	v = max(0, min(100, v))
 	return p.m.SetPropertyString("volume", strconv.FormatFloat(v, 'f', 1, 64))
+}
+
+// SetSpeed sets the playback speed (0.25–4). mpv's default scaletempo2
+// filter keeps the pitch natural.
+func (p *Player) SetSpeed(v float64) error {
+	v = max(0.25, min(4, v))
+	return p.m.SetPropertyString("speed", strconv.FormatFloat(v, 'f', 3, 64))
 }
 
 // SetMuted mutes or unmutes.
@@ -203,6 +227,10 @@ func (p *Player) loop() {
 }
 
 func (p *Player) onProperty(id uint64, prop mpv.EventProperty) {
+	var path string
+	if id == obsPath && prop.Data != nil {
+		path = p.stringProperty("path")
+	}
 	p.mu.Lock()
 	s := &p.status
 	changed := true
@@ -221,7 +249,11 @@ func (p *Player) onProperty(id uint64, prop mpv.EventProperty) {
 			p.pos = 0
 		}
 	case obsPath:
-		s.Path, _ = prop.Data.(string)
+		s.Path = path
+	case obsSpeed:
+		if v := num(prop.Data); v > 0 {
+			s.Speed = v
+		}
 	case obsTimePos:
 		changed = false
 		p.pos = num(prop.Data)
@@ -246,6 +278,22 @@ func (p *Player) onProperty(id uint64, prop mpv.EventProperty) {
 	if changed && p.cb.OnStatus != nil {
 		p.cb.OnStatus(st)
 	}
+}
+
+// MpvVersion returns libmpv's version, e.g. "mpv 0.37.0".
+func (p *Player) MpvVersion() string { return p.stringProperty("mpv-version") }
+
+// stringProperty reads a string property. String values in property-change
+// events can't be used: go-mpv's nocgo build decodes them wrongly (it reads
+// mpv's char** as a char*), so they're read again with GetProperty, which
+// decodes them properly.
+func (p *Player) stringProperty(name string) string {
+	v, err := p.m.GetProperty(name, mpv.FormatString)
+	if err != nil {
+		return ""
+	}
+	s, _ := v.(string)
+	return s
 }
 
 // flag converts an mpv FormatFlag value (int) to bool; nil (property

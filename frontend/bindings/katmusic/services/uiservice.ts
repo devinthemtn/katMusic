@@ -15,6 +15,13 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as $models from "./models.js";
 
 /**
+ * About returns the version and project link.
+ */
+export function About(): $CancellablePromise<$models.About> {
+    return $Call.ByID(3301598311);
+}
+
+/**
  * EnterMini hides the main window and shows the mini bar.
  */
 export function EnterMini(): $CancellablePromise<void> {

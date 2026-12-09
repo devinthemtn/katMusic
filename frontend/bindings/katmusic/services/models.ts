@@ -6,6 +6,30 @@
 import * as queue$0 from "../internal/queue/models.js";
 
 /**
+ * About is what the About box shows.
+ */
+export interface About {
+    "version": string;
+    "mpvVersion": string;
+
+    /**
+     * e.g. "linux/amd64"
+     */
+    "platform": string;
+    "repo": string;
+}
+
+/**
+ * BookProgressEvent tells the views where the playing book is.
+ */
+export interface BookProgressEvent {
+    "id": number;
+    "filePos": number;
+    "position": number;
+    "offset": number;
+}
+
+/**
  * NowPlaying is the player status plus the current track.
  */
 export interface NowPlaying {
@@ -19,7 +43,17 @@ export interface NowPlaying {
     "duration": number;
     "volume": number;
     "muted": boolean;
+
+    /**
+     * 1 = normal; pitch stays natural
+     */
+    "speed": number;
     "track": queue$0.Track | null;
+
+    /**
+     * Context is "" for music, or "book:<id>" while an audiobook plays.
+     */
+    "context": string;
 }
 
 /**
@@ -40,4 +74,22 @@ export interface Settings {
     "theme": string;
     "miniOnTop": boolean;
     "startInMini": boolean;
+}
+
+/**
+ * SleepStatus is sent as "player:sleep" about once a second while a timer
+ * runs, and once when it stops.
+ */
+export interface SleepStatus {
+    "active": boolean;
+
+    /**
+     * at the end of the chapter (or track)
+     */
+    "atEnd": boolean;
+
+    /**
+     * seconds of listening left
+     */
+    "remaining": number;
 }

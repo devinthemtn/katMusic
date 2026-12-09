@@ -18,11 +18,19 @@
   import QueueView from "./views/QueueView.svelte";
   import SongsView from "./views/SongsView.svelte";
   import SettingsView from "./views/SettingsView.svelte";
+  import BooksView from "./views/BooksView.svelte";
+  import BookView from "./views/BookView.svelte";
+  import { startBookSync } from "./books.svelte";
+  import HelpDialog from "./HelpDialog.svelte";
+  import { onShortcut } from "./shortcuts.svelte";
 
   startLibrarySync();
+  startBookSync();
   startPlaylistSync();
   const v = $derived(lib.view);
 </script>
+
+<svelte:window onkeydown={onShortcut} />
 
 <div class="full">
   <TitleBar />
@@ -45,6 +53,12 @@
         {#key v.id}<PlaylistView id={v.id} />{/key}
       {:else if v.kind === "folders"}
         <FoldersView />
+      {:else if v.kind === "books"}
+        <BooksView />
+      {:else if v.kind === "book"}
+        {#key v.id}<BookView id={v.id} />{/key}
+      {:else if v.kind === "bookfolders"}
+        <FoldersView books />
       {:else if v.kind === "settings"}
         <SettingsView />
       {/if}
@@ -58,6 +72,7 @@
   <PlaylistPicker />
   <ContextMenu />
   <Dialog />
+  <HelpDialog />
   <DragGhost />
 </div>
 

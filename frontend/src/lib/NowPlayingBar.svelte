@@ -3,10 +3,26 @@
   import Icon from "./Icon.svelte";
   import SeekBar from "./SeekBar.svelte";
   import Transport from "./Transport.svelte";
-  import { artURL, call, fmtTime, player } from "./player.svelte";
+  import SkipButton from "./SkipButton.svelte";
+  import { artURL, call, fmtTime, inBook, player } from "./player.svelte";
+  import { go } from "./library.svelte";
+  import { playingPosition } from "./books.svelte";
+  import { fmtLength, fmtSpeed } from "./bookmath";
+  import { sleepMenu, speedMenu } from "./bookMenus";
 
   let artFailed = $state(false);
   const track = $derived(player.now.track);
+  // the audiobook position, while a book plays
+  const bp = $derived(playingPosition());
+  const speed = $derived(player.now.speed || 1);
+  const title = $derived(bp?.chapter?.title || track?.title || "Nothing playing");
+  const subtitle = $derived(
+    bp
+      ? [bp.book.title, bp.book.author, `${fmtLength(Math.max(0, bp.total - bp.offset) / speed)} left`].filter(Boolean).join(" · ")
+      : track
+        ? [track.artist, track.album].filter(Boolean).join(" · ")
+        : "Open files or drop them here",
+  );
   $effect(() => {
     track?.path;
     artFailed = false;
@@ -29,13 +45,29 @@
       <div class="art placeholder"><Icon name="note" size={26} /></div>
     {/if}
     <div class="text">
-      <div class="t">{track?.title ?? "Nothing playing"}</div>
-      <div class="a">{track ? [track.artist, track.album].filter(Boolean).join(" · ") : "Open files or drop them here"}</div>
+      {#if bp}
+        <button class="t link" title="Open the book" onclick={() => go({ kind: "book", id: bp.book.id })}>{title}</button>
+      {:else}
+        <div class="t">{title}</div>
+      {/if}
+      <div class="a" title={subtitle}>{subtitle}</div>
     </div>
   </div>
 
   <div class="center">
     <div class="row">
+      {#if inBook()}
+        <button
+          class="speed"
+          title="Playback speed"
+          disabled={!bp}
+          onclick={(e) => bp && speedMenu(e, bp.book.id, speed)}>{fmtSpeed(speed)}</button
+        >
+        <SkipButton seconds={-15} size={20} />
+        <Transport size={22} book />
+        <SkipButton seconds={30} size={20} />
+        <span class="speed-pad"></span>
+      {:else}
       <button
         class="icon-btn"
         class:on={player.queue.shuffle}
@@ -53,15 +85,31 @@
       >
         <Icon name={player.queue.repeat === "one" ? "repeatOne" : "repeat"} size={17} />
       </button>
+      {/if}
     </div>
     <div class="row seekrow">
-      <span class="time">{fmtTime(player.pos)}</span>
-      <SeekBar />
-      <span class="time">{fmtTime(player.duration)}</span>
+      {#if bp}
+        <span class="time">{fmtTime(player.pos - bp.chStart)}</span>
+        <SeekBar start={bp.chStart} length={bp.chLen} />
+        <span class="time" title="Left in this chapter">-{fmtTime(Math.max(0, bp.chLen - (player.pos - bp.chStart)) / speed)}</span>
+      {:else}
+        <span class="time">{fmtTime(player.pos)}</span>
+        <SeekBar />
+        <span class="time">{fmtTime(player.duration)}</span>
+      {/if}
     </div>
   </div>
 
   <div class="vol">
+    <button
+      class="icon-btn sleep"
+      class:on={player.sleep.active}
+      title={player.sleep.active ? `Sleep timer: ${fmtTime(player.sleep.remaining)} left` : "Sleep timer"}
+      onclick={sleepMenu}
+    >
+      <Icon name="sleep" size={17} />
+      {#if player.sleep.active}<span>{player.sleep.atEnd ? "end" : fmtTime(player.sleep.remaining)}</span>{/if}
+    </button>
     <button class="icon-btn" title="Mute" onclick={() => call(PlayerService.SetMuted(!player.now.muted))}>
       <Icon name={player.now.muted || player.now.volume === 0 ? "mute" : "volume"} size={18} />
     </button>
@@ -142,6 +190,47 @@
     align-items: center;
     justify-content: flex-end;
     gap: 6px;
+  }
+  .link {
+    display: block;
+    max-width: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-weight: 600;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .link:hover {
+    text-decoration: underline;
+  }
+  .speed {
+    min-width: 46px;
+    padding: 3px 6px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: none;
+    color: var(--text);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+  }
+  .speed:hover {
+    background: var(--hover);
+  }
+  .speed-pad {
+    min-width: 46px;
+  }
+  .sleep {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .sleep span {
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
   }
   .vol input {
     width: 110px;

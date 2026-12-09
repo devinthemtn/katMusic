@@ -13,7 +13,7 @@ import (
 
 // Extensions lists the audio file extensions katMusic picks up (lower case, with dot).
 var Extensions = []string{
-	".mp3", ".flac", ".ogg", ".oga", ".opus", ".m4a", ".mp4", ".aac",
+	".mp3", ".flac", ".ogg", ".oga", ".opus", ".m4a", ".m4b", ".mp4", ".aac",
 	".wav", ".wma", ".aiff", ".aif", ".ape", ".wv", ".mka",
 }
 

@@ -1,17 +1,18 @@
 // Shared player state for both windows, kept in sync by events from Go.
 import { Events } from "@wailsio/runtime";
 import { PlayerService } from "../../bindings/katmusic/services";
-import type { NowPlaying } from "../../bindings/katmusic/services/models";
+import type { NowPlaying, SleepStatus } from "../../bindings/katmusic/services/models";
 import type { Snapshot } from "../../bindings/katmusic/internal/queue/models";
-import { PlayerError, PlayerPosition, PlayerStatus, QueueChanged } from "../../bindings/events";
+import { PlayerError, PlayerPosition, PlayerSleep, PlayerStatus, QueueChanged } from "../../bindings/events";
 
 export const player = $state({
-  now: { path: "", paused: true, idle: true, duration: 0, volume: 80, muted: false, track: null } as NowPlaying,
+  now: { path: "", paused: true, idle: true, duration: 0, volume: 80, muted: false, speed: 1, track: null, context: "" } as NowPlaying,
   pos: 0,
   duration: 0,
   queue: { tracks: [], current: -1, shuffle: false, repeat: "off" } as Snapshot,
   error: "",
   notice: "",
+  sleep: { active: false, atEnd: false, remaining: 0 } as SleepStatus,
 });
 
 let started = false;
@@ -35,6 +36,12 @@ export function startPlayerSync() {
     player.queue = ev.data;
   });
   Events.On(PlayerError, (ev) => showError(ev.data));
+  Events.On(PlayerSleep, (ev) => {
+    player.sleep = ev.data;
+  });
+  PlayerService.GetSleep().then((s) => {
+    player.sleep = s;
+  });
 
   PlayerService.GetNowPlaying().then((n) => {
     player.now = n;
@@ -86,3 +93,6 @@ export function fmtTime(s: number): string {
 }
 
 export const isPlaying = () => !player.now.idle && !player.now.paused;
+
+/** True while an audiobook is the player's context. */
+export const inBook = () => !!player.now.context;

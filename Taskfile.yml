@@ -13,7 +13,7 @@ vars:
   # builds need no mpv headers. Wails itself still uses cgo on Linux.
   EXTRA_TAGS: '{{.EXTRA_TAGS | default "nocgo"}}'
   # Release version for packages and installers (CI passes the git tag).
-  VERSION: '{{.VERSION | default "0.1.0"}}'
+  VERSION: '{{.VERSION | default "0.2.0"}}'
 
 includes:
   common: ./build/Taskfile.yml
@@ -39,25 +39,40 @@ tasks:
       - task: windows:package
 
   install:
-    summary: Builds and installs katMusic for this OS. On WSL installs both the Linux and the Windows app, plus a `katmusic-win` launcher
+    summary: |
+      Installs katMusic for this OS. On WSL installs both the Linux and the Windows app (plus a
+      `katmusic-win` launcher); if one fails the other is still attempted.
+      Builds locally, or with RELEASE=v0.1.0 / RELEASE=latest installs a published GitHub release.
     vars:
+      RELEASE: '{{.RELEASE | default ""}}'
       LINUX: '{{if eq OS "linux"}}true{{else}}false{{end}}'
       WSL:
         sh: '{{if eq OS "linux"}}grep -qi microsoft /proc/sys/kernel/osrelease 2>/dev/null && echo true || echo false{{else}}echo false{{end}}'
       WINDOWS: '{{if eq OS "windows"}}true{{else}}false{{end}}'
+      LOCAL: '{{if .RELEASE}}false{{else}}true{{end}}'
     cmds:
-      # Linux (and the Linux side of WSL): .deb through apt, asks for sudo
+      # local builds (skipped when installing a release)
       - task: linux:package
-        if: '{{.LINUX}}'
-      - cmd: bash scripts/install.sh linux
-        if: '{{.LINUX}}'
-      # Windows installer: on WSL through interop, plus the katmusic-win launcher
+        if: '{{if and (eq .LINUX "true") (eq .LOCAL "true")}}true{{else}}false{{end}}'
       - task: windows:package
-        if: '{{if or (eq .WSL "true") (eq .WINDOWS "true")}}true{{else}}false{{end}}'
-      - cmd: bash scripts/install.sh windows
-        if: '{{.WSL}}'
+        if: '{{if and (or (eq .WSL "true") (eq .WINDOWS "true")) (eq .LOCAL "true")}}true{{else}}false{{end}}'
+      # Linux and WSL: the .deb via apt (sudo) and, on WSL, the Windows app
+      - cmd: bash scripts/install.sh all
+        if: '{{if and (eq .LINUX "true") (eq .LOCAL "true")}}true{{else}}false{{end}}'
+      - cmd: |
+          pkgs=$(bash scripts/fetch-release.sh {{.RELEASE}})
+          bash scripts/install.sh all "$(echo "$pkgs" | sed -n 1p)" "$(echo "$pkgs" | sed -n 2p)"
+        if: '{{if and (eq .LINUX "true") (eq .LOCAL "false")}}true{{else}}false{{end}}'
+      # native Windows: silent per-user install of the local build
       - cmd: '"{{.BIN_DIR}}/katMusic-amd64-installer.exe" /S'
-        if: '{{.WINDOWS}}'
+        if: '{{if and (eq .WINDOWS "true") (eq .LOCAL "true")}}true{{else}}false{{end}}'
+
+  install:release:
+    summary: Installs the latest GitHub release (both apps on WSL)
+    cmds:
+      - task: install
+        vars:
+          RELEASE: latest
 
   run:
     summary: Runs the application
@@ -100,9 +115,10 @@ tasks:
       - task: common:run:docker
 
   test:
-    summary: Runs the Go unit tests (nocgo so libmpv headers aren't needed)
+    summary: Runs the Go unit tests (nocgo so libmpv headers aren't needed) and the frontend helper tests
     cmds:
       - go test -tags nocgo ./internal/... ./services/...
+      - cd frontend && node scripts/bookmath.test.ts
 
   build:windows-check:
     summary: Cross-compiles the Windows exe from Linux/WSL as a build check (no cgo needed on Windows)

@@ -19,6 +19,13 @@ import * as queue$0 from "../internal/queue/models.js";
 import * as $models from "./models.js";
 
 /**
+ * CancelSleep stops the sleep timer and undoes any fade.
+ */
+export function CancelSleep(): $CancellablePromise<void> {
+    return $Call.ByID(2169730786);
+}
+
+/**
  * ChooseAndPlay opens a file dialog and plays the selection.
  */
 export function ChooseAndPlay(enqueue: boolean): $CancellablePromise<void> {
@@ -76,6 +83,13 @@ export function GetQueue(): $CancellablePromise<queue$0.Snapshot> {
 }
 
 /**
+ * GetSleep returns the sleep timer's state.
+ */
+export function GetSleep(): $CancellablePromise<$models.SleepStatus> {
+    return $Call.ByID(2416527126);
+}
+
+/**
  * JumpTo plays the i-th queue entry.
  */
 export function JumpTo(i: number): $CancellablePromise<void> {
@@ -83,7 +97,7 @@ export function JumpTo(i: number): $CancellablePromise<void> {
 }
 
 /**
- * Next skips to the next track.
+ * Next skips to the next track (the next chapter in a book).
  */
 export function Next(): $CancellablePromise<void> {
     return $Call.ByID(1720527692);
@@ -127,7 +141,8 @@ export function PlayTracks(tracks: queue$0.Track[] | null, start: number): $Canc
 }
 
 /**
- * Prev restarts the track if more than 3 s in, otherwise goes back one.
+ * Prev restarts the track if more than 3 s in, otherwise goes back one
+ * (chapters, in a book).
  */
 export function Prev(): $CancellablePromise<void> {
     return $Call.ByID(1679098316);
@@ -155,7 +170,8 @@ export function Seek(seconds: number): $CancellablePromise<void> {
 }
 
 /**
- * SeekBy moves by offset seconds. Seeking past the end skips to the next track.
+ * SeekBy moves by offset seconds. Seeking past the end skips to the next
+ * track; in a book it moves across the book's files.
  */
 export function SeekBy(offset: number): $CancellablePromise<void> {
     return $Call.ByID(2360046332, offset);
@@ -176,10 +192,18 @@ export function SetRepeat(mode: string): $CancellablePromise<void> {
 }
 
 /**
- * SetShuffle turns shuffle on or off.
+ * SetShuffle turns shuffle on or off (books always play in order).
  */
 export function SetShuffle(on: boolean): $CancellablePromise<void> {
     return $Call.ByID(1645020296, on);
+}
+
+/**
+ * SetSleepTimer pauses playback after minutes of listening (paused time
+ * doesn't count). 0 or less cancels.
+ */
+export function SetSleepTimer(minutes: number): $CancellablePromise<void> {
+    return $Call.ByID(321314523, minutes);
 }
 
 /**
@@ -187,6 +211,13 @@ export function SetShuffle(on: boolean): $CancellablePromise<void> {
  */
 export function SetVolume(v: number): $CancellablePromise<void> {
     return $Call.ByID(1135750353, v);
+}
+
+/**
+ * SleepAtEnd pauses playback when the current chapter (or track) ends.
+ */
+export function SleepAtEnd(): $CancellablePromise<void> {
+    return $Call.ByID(1944380534);
 }
 
 /**

@@ -16,6 +16,9 @@ export type View =
   | { kind: "album"; artist: string; title: string }
   | { kind: "playlist"; id: number }
   | { kind: "folders" }
+  | { kind: "books" }
+  | { kind: "book"; id: number }
+  | { kind: "bookfolders" }
   | { kind: "settings" };
 
 export const lib = $state({

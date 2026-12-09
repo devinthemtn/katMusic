@@ -21,6 +21,9 @@ var assets embed.FS
 //go:embed build/appicon.png
 var trayIcon []byte
 
+// version is set at build time: -ldflags "-X main.version=0.2.0".
+var version = "dev"
+
 func main() {
 	preferX11OnWayland()
 
@@ -33,9 +36,13 @@ func main() {
 
 	playerSvc := services.NewPlayerService(cfg)
 	uiSvc := services.NewUIService(cfg)
+	uiSvc.Version = version
+	uiSvc.MpvVersion = func() string { return services.MpvVersion(playerSvc) }
 	libSvc := services.NewLibraryService(dir)
 	playerSvc.OnDuration = services.RecordDuration(libSvc)
 	playlistSvc := services.NewPlaylistService(libSvc, playerSvc)
+	bookSvc := services.NewBookService(libSvc, playerSvc)
+	services.AttachBooks(playerSvc, bookSvc)
 	mediaBridge := services.NewMediaBridge(playerSvc, uiSvc, cacheDir())
 
 	app := application.New(application.Options{
@@ -46,6 +53,7 @@ func main() {
 			application.NewService(uiSvc),
 			application.NewService(libSvc),
 			application.NewService(playlistSvc), // after libSvc: shares its database
+			application.NewService(bookSvc),     // after libSvc, too; stops first and saves the book position
 		},
 		// A second launch (e.g. "Open with" from the file manager) hands its
 		// files to this instance and exits.

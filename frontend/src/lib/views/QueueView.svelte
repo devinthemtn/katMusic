@@ -3,7 +3,7 @@
   import Icon from "../Icon.svelte";
   import TrackList from "../TrackList.svelte";
   import ViewHeader from "../ViewHeader.svelte";
-  import { call, fmtTime, player, showError } from "../player.svelte";
+  import { call, fmtTime, inBook, player, showError } from "../player.svelte";
   import { askName, pickPlaylist } from "../playlists.svelte";
   import { go } from "../library.svelte";
   import { PlaylistService } from "../../../bindings/katmusic/services";
@@ -54,7 +54,7 @@
       inQueue
       onplay={(i) => call(PlayerService.JumpTo(i))}
       onplaymany={(rows) => call(PlayerService.PlayTracks(rows.map((k) => tracks[k]), 0))}
-      onremove={(rows) => call(PlayerService.RemoveMany(rows))}
+      onremove={inBook() ? undefined : (rows) => call(PlayerService.RemoveMany(rows))}
       onaddto={(rows, el) => pickPlaylist(el, rows.map((k) => tracks[k]))}
       removeLabel="Remove from queue"
     />

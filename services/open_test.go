@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -18,7 +19,11 @@ func TestPathsFromArgs(t *testing.T) {
 	if err := os.Mkdir(sub, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	fileURI := (&url.URL{Scheme: "file", Path: filepath.ToSlash(song)}).String()
+	uriPath := filepath.ToSlash(song)
+	if !strings.HasPrefix(uriPath, "/") {
+		uriPath = "/" + uriPath // Windows: file:///C:/…
+	}
+	fileURI := (&url.URL{Scheme: "file", Path: uriPath}).String()
 
 	got := PathsFromArgs([]string{
 		"--some-flag",

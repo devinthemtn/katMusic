@@ -18,10 +18,14 @@ import type * as services$0 from "../../../../../katmusic/services/models.js";
 declare module "@wailsio/runtime" {
     namespace Events {
         interface CustomEvents {
+            "books:changed": void;
+            "books:progress": services$0.BookProgressEvent;
+            "books:scan": library$0.Progress;
             "library:changed": void;
             "library:scan": library$0.Progress;
             "player:error": string;
             "player:position": services$0.Position;
+            "player:sleep": services$0.SleepStatus;
             "player:status": services$0.NowPlaying;
             "playlists:changed": number;
             "queue:changed": queue$0.Snapshot;

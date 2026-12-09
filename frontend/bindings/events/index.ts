@@ -9,6 +9,21 @@ import type {} from "../github.com/wailsapp/wails/v3/internal/eventdata.js";
 import "../github.com/wailsapp/wails/v3/internal/eventcreate.js";
 
 /**
+ * Name of the custom event "books:changed".
+ */
+export const BooksChanged = "books:changed";
+
+/**
+ * Name of the custom event "books:progress".
+ */
+export const BooksProgress = "books:progress";
+
+/**
+ * Name of the custom event "books:scan".
+ */
+export const BooksScan = "books:scan";
+
+/**
  * Name of the custom event "library:changed".
  */
 export const LibraryChanged = "library:changed";
@@ -27,6 +42,11 @@ export const PlayerError = "player:error";
  * Name of the custom event "player:position".
  */
 export const PlayerPosition = "player:position";
+
+/**
+ * Name of the custom event "player:sleep".
+ */
+export const PlayerSleep = "player:sleep";
 
 /**
  * Name of the custom event "player:status".

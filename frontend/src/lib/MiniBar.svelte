@@ -3,12 +3,13 @@
   import Icon from "./Icon.svelte";
   import SeekBar from "./SeekBar.svelte";
   import Transport from "./Transport.svelte";
-  import { artURL, call, fmtTime, player } from "./player.svelte";
+  import { artURL, call, fmtTime, inBook, player } from "./player.svelte";
 
   let artFailed = $state(false);
   const track = $derived(player.now.track);
+  // in a book: "chapter file — book"
   const label = $derived(
-    track ? (track.artist ? `${track.title} — ${track.artist}` : track.title) : "katMusic",
+    !track ? "katMusic" : inBook() ? (track.album ? `${track.title} — ${track.album}` : track.title) : track.artist ? `${track.title} — ${track.artist}` : track.title,
   );
   $effect(() => {
     track?.path; // reset when the track changes
@@ -58,7 +59,7 @@
   </div>
 
   <div class="controls">
-    <Transport size={16} />
+    <Transport size={16} skips={inBook()} />
     <button class="icon-btn" title="Full window" onclick={() => call(UIService.ExitMini())}>
       <Icon name="expand" size={15} />
     </button>

@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 )
 
@@ -20,7 +21,12 @@ func PathsFromArgs(args []string, wd string) []string {
 		}
 		p := a
 		if u, err := url.Parse(a); err == nil && u.Scheme == "file" {
-			p = filepath.FromSlash(u.Path)
+			up := u.Path
+			// file:///C:/Music/x.mp3 has the path "/C:/Music/x.mp3"
+			if runtime.GOOS == "windows" && len(up) >= 3 && up[0] == '/' && up[2] == ':' {
+				up = up[1:]
+			}
+			p = filepath.FromSlash(up)
 			if len(p) > 2 && p[0] == '\\' && p[2] == ':' { // \C:\x on Windows
 				p = p[1:]
 			}
