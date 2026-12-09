@@ -79,8 +79,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             libgtk-4-dev libwebkitgtk-6.0-dev nsis p7zip-full
-          go install github.com/go-task/task/v3/cmd/task@${TASK_VERSION}
-          go install github.com/wailsapp/wails/v3/cmd/wails3@${WAILS_VERSION}
+          # the tools may need a newer Go than go.mod asks for: let Go fetch it
+          GOTOOLCHAIN=auto go install github.com/go-task/task/v3/cmd/task@${TASK_VERSION}
+          GOTOOLCHAIN=auto go install github.com/wailsapp/wails/v3/cmd/wails3@${WAILS_VERSION}
 
       - name: Version
         id: version
