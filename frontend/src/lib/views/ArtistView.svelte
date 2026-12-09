@@ -5,7 +5,8 @@
   import Icon from "../Icon.svelte";
   import TrackList from "../TrackList.svelte";
   import ViewHeader from "../ViewHeader.svelte";
-  import { back, enqueue, lib, playFrom } from "../library.svelte";
+  import { back, enqueue, lib, playFrom, toQueue } from "../library.svelte";
+  import { pickPlaylist } from "../playlists.svelte";
 
   let { name }: { name: string } = $props();
   let albums = $state<Album[]>([]);
@@ -34,6 +35,7 @@
   {#snippet actions()}
     <button class="btn" disabled={!tracks.length} onclick={() => playFrom(tracks, 0)}><Icon name="play" size={16} /> Play</button>
     <button class="icon-btn" title="Add all to queue" disabled={!tracks.length} onclick={() => enqueue(tracks)}><Icon name="queueAdd" size={18} /></button>
+    <button class="icon-btn" title="Add all to playlist" disabled={!tracks.length} onclick={(e) => pickPlaylist(e.currentTarget, tracks.map(toQueue))}><Icon name="playlistAdd" size={18} /></button>
   {/snippet}
 </ViewHeader>
 
@@ -46,7 +48,12 @@
     </div>
   {/if}
   <div class="tracks">
-    <TrackList {tracks} onplay={(i) => playFrom(tracks, i)} onenqueue={(i) => enqueue([tracks[i]])} />
+    <TrackList
+      {tracks}
+      onplay={(i) => playFrom(tracks, i)}
+      onenqueue={(i) => enqueue([tracks[i]])}
+      onaddto={(i, el) => pickPlaylist(el, [toQueue(tracks[i])])}
+    />
   </div>
 </div>
 

@@ -11,6 +11,7 @@ export const player = $state({
   duration: 0,
   queue: { tracks: [], current: -1, shuffle: false, repeat: "off" } as Snapshot,
   error: "",
+  notice: "",
 });
 
 let started = false;
@@ -53,6 +54,17 @@ export function showError(msg: unknown) {
   errorTimer = setTimeout(() => {
     player.error = "";
   }, 5000);
+}
+
+let noticeTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** A short neutral message, e.g. "Added to Road trip". */
+export function showNotice(msg: string) {
+  player.notice = msg;
+  clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(() => {
+    player.notice = "";
+  }, 2500);
 }
 
 /** Run a service call and surface its error, if any, in the UI. */

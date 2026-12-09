@@ -32,6 +32,23 @@
     return () => ro.disconnect();
   });
 
+  /** The insertion index (0..items.length) for a pointer at clientY. */
+  export function indexAt(clientY: number): number {
+    const r = viewport.getBoundingClientRect();
+    const y = clientY - r.top + viewport.scrollTop - headerHeight;
+    return Math.max(0, Math.min(items.length, Math.round(y / rowHeight)));
+  }
+
+  /** Scroll by dy pixels (used to auto-scroll while dragging). */
+  export function scrollBy(dy: number) {
+    viewport.scrollTop += dy;
+  }
+
+  /** The viewport's box on screen. */
+  export function rect(): DOMRect {
+    return viewport.getBoundingClientRect();
+  }
+
   /** Scroll so item i is visible. */
   export function scrollToIndex(i: number) {
     const top = headerHeight + i * rowHeight;

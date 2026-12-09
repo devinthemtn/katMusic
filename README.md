@@ -8,11 +8,12 @@ Built with Go + [Wails v3](https://v3.wails.io) (Svelte + TypeScript UI) and [li
 
 | Done | Next |
 |---|---|
-| Playback through libmpv (all formats), seek, volume, mute | Playlists with M3U import and export |
+| Playback through libmpv (all formats), seek, volume, mute | Media keys (MPRIS on Linux, hotkeys on Windows) |
 | Queue with shuffle and repeat (off / all / one), drag-and-drop files and folders | Durations for tracks never played (currently learned on first play) |
-| Mini bar: always on top, scroll for volume, double-click to expand, right-click menu | Media keys (MPRIS on Linux, hotkeys on Windows) |
+| Mini bar: always on top, scroll for volume, double-click to expand, right-click menu | |
 | Tray menu, cover art (embedded or `cover.jpg`), session and window positions restored | Installers and CI |
 | Library: folders scanned into SQLite, watched for changes; Songs / Artists / Albums views with search | |
+| Playlists: create, rename, reorder by dragging, save the queue; M3U/M3U8 import (also by drag-and-drop) and export | |
 
 See the design plan in `~/.claude/plans/` for the full roadmap.
 
@@ -41,12 +42,13 @@ All builds pass the `nocgo` tag (set in `Taskfile.yml`). With it, `go-mpv` loads
 
 ```
 main.go                 app, the two windows, tray, mini-bar context menu
-services/               APIs bound to the frontend: PlayerService, UIService, LibraryService; /art handler
+services/               APIs bound to the frontend: PlayerService, UIService, LibraryService, PlaylistService; /art handler
 internal/player/        libmpv wrapper (audio only, property events)
 internal/queue/         play order, shuffle, repeat
 internal/meta/          tag reading, audio file detection, folder expansion
 internal/config/        settings + session JSON in the user config dir
-internal/library/       SQLite index (library.db), scanner, fsnotify watcher, queries
+internal/library/       SQLite index (library.db), scanner, fsnotify watcher, queries, playlists
+internal/playlist/      M3U/M3U8 reading and writing
 frontend/src/           Svelte UI: FullView, MiniBar (window loaded at /#/mini)
 frontend/bindings/      generated TS bindings (wails3 generate bindings)
 ```

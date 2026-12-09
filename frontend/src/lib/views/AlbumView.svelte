@@ -3,7 +3,8 @@
   import type { Track } from "../../../bindings/katmusic/internal/library/models";
   import Icon from "../Icon.svelte";
   import TrackList from "../TrackList.svelte";
-  import { back, enqueue, go, lib, playFrom } from "../library.svelte";
+  import { back, enqueue, go, lib, playFrom, toQueue } from "../library.svelte";
+  import { pickPlaylist } from "../playlists.svelte";
   import { artURL, fmtTime } from "../player.svelte";
 
   let { artist, title }: { artist: string; title: string } = $props();
@@ -46,12 +47,20 @@
     <div class="actions">
       <button class="btn" disabled={!tracks.length} onclick={() => playFrom(tracks, 0)}><Icon name="play" size={16} /> Play</button>
       <button class="btn" disabled={!tracks.length} onclick={() => enqueue(tracks)}><Icon name="queueAdd" size={16} /> Add to queue</button>
+      <button class="btn" disabled={!tracks.length} onclick={(e) => pickPlaylist(e.currentTarget, tracks.map(toQueue))}><Icon name="playlistAdd" size={16} /> Add to playlist</button>
     </div>
   </div>
 </header>
 
 <div class="tracks">
-  <TrackList {tracks} numbers="track" showAlbum={false} onplay={(i) => playFrom(tracks, i)} onenqueue={(i) => enqueue([tracks[i]])} />
+  <TrackList
+    {tracks}
+    numbers="track"
+    showAlbum={false}
+    onplay={(i) => playFrom(tracks, i)}
+    onenqueue={(i) => enqueue([tracks[i]])}
+    onaddto={(i, el) => pickPlaylist(el, [toQueue(tracks[i])])}
+  />
 </div>
 
 <style>

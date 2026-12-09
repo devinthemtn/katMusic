@@ -7,6 +7,7 @@ require (
 	github.com/fsnotify/fsnotify v1.10.1
 	github.com/gen2brain/go-mpv v0.4.0
 	github.com/wailsapp/wails/v3 v3.0.0
+	golang.org/x/text v0.42.0
 	modernc.org/sqlite v1.44.3
 )
 

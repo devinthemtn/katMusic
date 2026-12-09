@@ -4,6 +4,8 @@
 export type {
     Album,
     Artist,
+    Item,
+    Playlist,
     Progress,
     Track
 } from "./models.js";

@@ -23,6 +23,33 @@ export interface Artist {
 }
 
 /**
+ * Item is one playlist entry. Tags come from the library when the file is
+ * indexed, otherwise from what was stored when it was added.
+ */
+export interface Item {
+    "path": string;
+    "title": string;
+    "artist": string;
+    "album": string;
+    "duration": number;
+
+    /**
+     * InLibrary is false for files the library doesn't know (they may still play).
+     */
+    "inLibrary": boolean;
+}
+
+/**
+ * Playlist summarises a playlist.
+ */
+export interface Playlist {
+    "id": number;
+    "name": string;
+    "tracks": number;
+    "duration": number;
+}
+
+/**
  * Progress reports a scan's state.
  */
 export interface Progress {

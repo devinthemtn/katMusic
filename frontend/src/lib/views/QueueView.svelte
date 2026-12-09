@@ -3,7 +3,21 @@
   import Icon from "../Icon.svelte";
   import TrackList from "../TrackList.svelte";
   import ViewHeader from "../ViewHeader.svelte";
-  import { call, fmtTime, player } from "../player.svelte";
+  import { call, fmtTime, player, showError } from "../player.svelte";
+  import { askName, pickPlaylist } from "../playlists.svelte";
+  import { go } from "../library.svelte";
+  import { PlaylistService } from "../../../bindings/katmusic/services";
+
+  async function saveQueue() {
+    const name = await askName("Save queue as playlist", "", "Save");
+    if (name === null) return;
+    try {
+      const id = await PlaylistService.SaveQueue(name);
+      go({ kind: "playlist", id }, true);
+    } catch (e) {
+      showError(e);
+    }
+  }
 
   const tracks = $derived(player.queue.tracks ?? []);
   const total = $derived(tracks.reduce((s, t) => s + (t.duration || 0), 0));
@@ -16,6 +30,9 @@
     </button>
     <button class="btn" onclick={() => call(PlayerService.ChooseFolderAndPlay(true))}>
       <Icon name="folder" size={16} /> Add folder
+    </button>
+    <button class="btn" disabled={!tracks.length} onclick={saveQueue}>
+      <Icon name="save" size={16} /> Save as playlist
     </button>
     <button class="icon-btn" title="Clear queue" disabled={!tracks.length} onclick={() => call(PlayerService.ClearQueue())}>
       <Icon name="clear" size={18} />
@@ -36,6 +53,7 @@
       current={player.queue.current}
       onplay={(i) => call(PlayerService.JumpTo(i))}
       onremove={(i) => call(PlayerService.RemoveAt(i))}
+      onaddto={(i, el) => pickPlaylist(el, [tracks[i]])}
     />
   {/if}
 </div>

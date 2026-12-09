@@ -4,7 +4,8 @@
   import Icon from "../Icon.svelte";
   import TrackList from "../TrackList.svelte";
   import ViewHeader from "../ViewHeader.svelte";
-  import { enqueue, go, lib, playFrom } from "../library.svelte";
+  import { enqueue, go, lib, playFrom, toQueue } from "../library.svelte";
+  import { pickPlaylist } from "../playlists.svelte";
   import { call } from "../player.svelte";
 
   let tracks = $state<Track[]>([]);
@@ -54,6 +55,11 @@
       {/if}
     </div>
   {:else}
-    <TrackList {tracks} onplay={(i) => playFrom(tracks, i)} onenqueue={(i) => enqueue([tracks[i]])} />
+    <TrackList
+      {tracks}
+      onplay={(i) => playFrom(tracks, i)}
+      onenqueue={(i) => enqueue([tracks[i]])}
+      onaddto={(i, el) => pickPlaylist(el, [toQueue(tracks[i])])}
+    />
   {/if}
 </div>

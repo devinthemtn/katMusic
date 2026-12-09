@@ -23,6 +23,7 @@ declare module "@wailsio/runtime" {
             "player:error": string;
             "player:position": services$0.Position;
             "player:status": services$0.NowPlaying;
+            "playlists:changed": number;
             "queue:changed": queue$0.Snapshot;
             "ui:mode": string;
         }

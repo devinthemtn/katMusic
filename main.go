@@ -34,6 +34,7 @@ func main() {
 	uiSvc := services.NewUIService(cfg)
 	libSvc := services.NewLibraryService(dir)
 	playerSvc.OnDuration = services.RecordDuration(libSvc)
+	playlistSvc := services.NewPlaylistService(libSvc, playerSvc)
 
 	app := application.New(application.Options{
 		Name:        "katMusic",
@@ -42,6 +43,7 @@ func main() {
 			application.NewService(playerSvc),
 			application.NewService(uiSvc),
 			application.NewService(libSvc),
+			application.NewService(playlistSvc), // after libSvc: shares its database
 		},
 		Assets: application.AssetOptions{
 			Handler:    application.AssetFileServerFS(assets),
@@ -105,10 +107,20 @@ func main() {
 		e.Cancel()
 		uiSvc.ExitMini()
 	})
-	// Files dropped on the main window are added to the queue.
+	// Files dropped on the main window: playlists are imported, music is queued.
 	mainWin.OnWindowEvent(events.Common.WindowFilesDropped, func(e *application.WindowEvent) {
-		if files := e.Context().DroppedFiles(); len(files) > 0 {
-			if err := playerSvc.Enqueue(files); err != nil {
+		var music []string
+		for _, f := range e.Context().DroppedFiles() {
+			if services.IsPlaylistFile(f) {
+				if _, err := playlistSvc.ImportFile(f); err != nil {
+					slog.Warn("import dropped playlist", "err", err)
+				}
+			} else {
+				music = append(music, f)
+			}
+		}
+		if len(music) > 0 {
+			if err := playerSvc.Enqueue(music); err != nil {
 				slog.Warn("drop", "err", err)
 			}
 		}

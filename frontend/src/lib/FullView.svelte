@@ -1,5 +1,10 @@
 <script lang="ts">
+  import Dialog from "./Dialog.svelte";
+  import DragGhost from "./DragGhost.svelte";
   import NowPlayingBar from "./NowPlayingBar.svelte";
+  import PlaylistPicker from "./PlaylistPicker.svelte";
+  import { startPlaylistSync } from "./playlists.svelte";
+  import PlaylistView from "./views/PlaylistView.svelte";
   import Sidebar from "./Sidebar.svelte";
   import TitleBar from "./TitleBar.svelte";
   import { lib, startLibrarySync } from "./library.svelte";
@@ -13,6 +18,7 @@
   import SongsView from "./views/SongsView.svelte";
 
   startLibrarySync();
+  startPlaylistSync();
   const v = $derived(lib.view);
 </script>
 
@@ -33,15 +39,21 @@
         <AlbumsView />
       {:else if v.kind === "album"}
         {#key v.artist + "\u0000" + v.title}<AlbumView artist={v.artist} title={v.title} />{/key}
+      {:else if v.kind === "playlist"}
+        {#key v.id}<PlaylistView id={v.id} />{/key}
       {:else if v.kind === "folders"}
         <FoldersView />
       {/if}
     </section>
   </div>
 
-  {#if player.error}<div class="toast">{player.error}</div>{/if}
+  {#if player.error}<div class="toast">{player.error}</div>
+  {:else if player.notice}<div class="toast notice">{player.notice}</div>{/if}
 
   <NowPlayingBar />
+  <PlaylistPicker />
+  <Dialog />
+  <DragGhost />
 </div>
 
 <style>
@@ -75,5 +87,10 @@
     font-size: 13px;
     box-shadow: 0 4px 16px #0006;
     z-index: 10;
+  }
+  .toast.notice {
+    background: var(--bg-raised);
+    color: var(--text);
+    border: 1px solid var(--accent);
   }
 </style>

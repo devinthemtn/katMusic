@@ -118,3 +118,10 @@ button {
 input[type="search"]::-webkit-search-cancel-button {
   filter: invert(0.6);
 }
+
+/* while dragging tracks: no text selection, grabbing cursor everywhere */
+.dragging-tracks,
+.dragging-tracks * {
+  cursor: grabbing !important;
+  user-select: none !important;
+}

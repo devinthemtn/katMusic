@@ -3,12 +3,24 @@
   import Icon from "./Icon.svelte";
   import { go } from "./library.svelte";
   import { artURL } from "./player.svelte";
+  import { LibraryService } from "../../bindings/katmusic/services";
+  import { startTrackDrag, toQueueTrack } from "./dragTracks.svelte";
+
+  async function albumTracks() {
+    const t = await LibraryService.AlbumTracks(album.artist, album.title);
+    return (t ?? []).map(toQueueTrack);
+  }
 
   let { album }: { album: Album } = $props();
   let failed = $state(false);
 </script>
 
-<button class="card" onclick={() => go({ kind: "album", artist: album.artist, title: album.title })}>
+<button
+  class="card"
+  onclick={() => go({ kind: "album", artist: album.artist, title: album.title })}
+  onpointerdown={(e) => startTrackDrag(e, albumTracks, `${album.title || "Unknown album"} (${album.tracks} tracks)`)}
+  ondragstart={(e) => e.preventDefault()}
+>
   {#if !failed}
     <img src={artURL(album.artPath)} alt="" loading="lazy" onerror={() => (failed = true)} />
   {:else}

@@ -36,6 +36,25 @@ var migrations = []string{
 	CREATE INDEX tracks_folder ON tracks(folder_id);
 	CREATE INDEX tracks_artist ON tracks(artist COLLATE NOCASE);
 	CREATE INDEX tracks_album ON tracks(album_artist COLLATE NOCASE, album COLLATE NOCASE);`,
+
+	// 2: playlists. Items keep the path plus the tags known when added, so a
+	// playlist can hold files outside the library (or that have since moved).
+	`CREATE TABLE playlists (
+		id         INTEGER PRIMARY KEY,
+		name       TEXT NOT NULL,
+		created_at INTEGER NOT NULL DEFAULT (unixepoch()),
+		updated_at INTEGER NOT NULL DEFAULT (unixepoch())
+	);
+	CREATE TABLE playlist_items (
+		playlist_id INTEGER NOT NULL REFERENCES playlists(id) ON DELETE CASCADE,
+		position    INTEGER NOT NULL,
+		path        TEXT NOT NULL,
+		title       TEXT NOT NULL DEFAULT '',
+		artist      TEXT NOT NULL DEFAULT '',
+		album       TEXT NOT NULL DEFAULT '',
+		duration    REAL NOT NULL DEFAULT 0,
+		PRIMARY KEY (playlist_id, position)
+	);`,
 }
 
 // Open opens (creating if needed) the library database at path and migrates it.

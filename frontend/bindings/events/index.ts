@@ -34,6 +34,11 @@ export const PlayerPosition = "player:position";
 export const PlayerStatus = "player:status";
 
 /**
+ * Name of the custom event "playlists:changed".
+ */
+export const PlaylistsChanged = "playlists:changed";
+
+/**
  * Name of the custom event "queue:changed".
  */
 export const QueueChanged = "queue:changed";
