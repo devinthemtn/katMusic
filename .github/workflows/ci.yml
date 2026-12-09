@@ -35,11 +35,12 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
-      # Wails uses cgo with GTK 4 / WebKitGTK on Linux, even for tests
-      - name: Install GTK and WebKit headers
+      # Wails uses cgo with GTK 4 / WebKitGTK on Linux, even for tests, and
+      # go-mpv loads libmpv when its package initializes
+      - name: Install GTK, WebKit and libmpv
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libgtk-4-dev libwebkitgtk-6.0-dev
+          sudo apt-get install -y --no-install-recommends libgtk-4-dev libwebkitgtk-6.0-dev libmpv2
 
       # also builds frontend/dist, which main.go embeds
       - name: Frontend type check and build
