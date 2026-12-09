@@ -5,11 +5,11 @@
 	"info": {
 		"0409": {
 			"ProductVersion": "0.1.0",
-			"CompanyName": "My Company",
-			"FileDescription": "Music player",
-			"LegalCopyright": "© 2026, My Company",
+			"CompanyName": "Thomas Koefod",
+			"FileDescription": "katMusic music player",
+			"LegalCopyright": "© 2026 Thomas Koefod (MIT)",
 			"ProductName": "katMusic",
-			"Comments": "This is a comment"
+			"Comments": "https://github.com/mpv-player/mpv powers playback"
 		}
 	}
 }

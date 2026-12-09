@@ -8,12 +8,15 @@ Built with Go + [Wails v3](https://v3.wails.io) (Svelte + TypeScript UI) and [li
 
 | Done | Next |
 |---|---|
-| Playback through libmpv (all formats), seek, volume, mute | Media keys (MPRIS on Linux, hotkeys on Windows) |
-| Queue with shuffle and repeat (off / all / one), drag-and-drop files and folders | Durations for tracks never played (currently learned on first play) |
+| Playback through libmpv (all formats), seek, volume, mute | Durations for tracks never played (currently learned on first play) |
+| Queue with shuffle and repeat (off / all / one), drag-and-drop files and folders | Windows media flyout (SMTC) |
 | Mini bar: always on top, scroll for volume, double-click to expand, right-click menu | |
-| Tray menu, cover art (embedded or `cover.jpg`), session and window positions restored | Installers and CI |
+| Tray menu, cover art (embedded or `cover.jpg`), session and window positions restored | |
 | Library: folders scanned into SQLite, watched for changes; Songs / Artists / Albums views with search | |
 | Playlists: create, rename, reorder by dragging, save the queue; M3U/M3U8 import (also by drag-and-drop) and export | |
+| Media keys: MPRIS on Linux (desktop widgets, `playerctl`), global media-key hotkeys on Windows | |
+| Single instance; files opened from the file manager or command line play in the running window | |
+| Packages: Linux `.deb`, Windows installer with libmpv bundled; GitHub Actions CI and tagged releases | |
 
 See the design plan in `~/.claude/plans/` for the full roadmap.
 
@@ -33,16 +36,28 @@ wails3 dev          # hot-reload dev mode
 task test           # Go unit tests
 task build          # build for this OS → bin/katmusic
 task build:windows-check   # cross-compile bin/katmusic.exe from Linux/WSL (no cgo needed)
-task package        # installer / AppImage
+task linux:package VERSION=x.y.z     # bin/katmusic.deb
+task windows:package VERSION=x.y.z   # bin/katMusic-amd64-installer.exe (needs makensis and 7z)
 ```
 
 All builds pass the `nocgo` tag (set in `Taskfile.yml`). With it, `go-mpv` loads libmpv at run time through purego instead of linking against it. Wails itself still uses cgo on Linux. To run plain `go` commands yourself, add `-tags nocgo`.
+
+## Packaging and releases
+
+* **Linux `.deb`** (Ubuntu 24.04+ / Debian 13+): depends on `libmpv2`, GTK 4 and WebKitGTK 6. It installs `/usr/bin/katmusic` and a menu entry that also opens audio files.
+* **Windows installer** (NSIS): installs per user into `%LocalAppData%\Programs\katMusic` with no admin prompt. Pass `INSTALL_SCOPE=machine` for Program Files. It bundles `libmpv-2.dll`, which `scripts/fetch-libmpv.sh` downloads from a pinned shinchiro release and checks against GitHub's SHA-256. To update it, change the tag in that script. Uninstalling keeps the library and settings.
+* Both can be built on Linux/WSL, because the Windows build needs no cgo: `sudo apt install nsis p7zip-full`.
+* **CI** (`.github/workflows/ci.yml`): every push and PR runs vet (Linux and Windows), the tests and svelte-check, then builds both packages as workflow artifacts. Pushing a `v*` tag (for example `git tag v0.2.0 && git push --tags`) publishes them in a GitHub release, with the version taken from the tag.
+* The icon is drawn by `scripts/make-icon.py` (needs Pillow). `wails3 generate icons` turns it into `icon.ico`.
+* License: MIT (`LICENSE`). Bundled third-party software is listed in `THIRD_PARTY_NOTICES.txt`.
 
 ## Layout
 
 ```
 main.go                 app, the two windows, tray, mini-bar context menu
-services/               APIs bound to the frontend: PlayerService, UIService, LibraryService, PlaylistService; /art handler
+services/               APIs bound to the frontend: PlayerService, UIService, LibraryService, PlaylistService;
+                        /art handler, MediaBridge (player → OS media controls), opening files from args
+internal/media/         MPRIS D-Bus server (Linux), media-key hotkeys (Windows)
 internal/player/        libmpv wrapper (audio only, property events)
 internal/queue/         play order, shuffle, repeat
 internal/meta/          tag reading, audio file detection, folder expansion
@@ -51,6 +66,8 @@ internal/library/       SQLite index (library.db), scanner, fsnotify watcher, qu
 internal/playlist/      M3U/M3U8 reading and writing
 frontend/src/           Svelte UI: FullView, MiniBar (window loaded at /#/mini)
 frontend/bindings/      generated TS bindings (wails3 generate bindings)
+build/                  icons, .desktop/nfpm (Linux), NSIS installer + version info (Windows)
+scripts/                fetch-libmpv.sh, make-icon.py
 ```
 
 ## Mini bar and Linux/Wayland

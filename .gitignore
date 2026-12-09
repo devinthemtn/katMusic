@@ -9,3 +9,6 @@ build/windows/nsis/MicrosoftEdgeWebview2Setup.exe
 
 # macOS icon output from `wails3 generate icons` (macOS is not a target)
 build/darwin/
+
+# downloaded by scripts/fetch-libmpv.sh
+build/windows/libmpv/

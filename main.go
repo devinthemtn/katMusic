@@ -47,6 +47,22 @@ func main() {
 			application.NewService(libSvc),
 			application.NewService(playlistSvc), // after libSvc: shares its database
 		},
+		// A second launch (e.g. "Open with" from the file manager) hands its
+		// files to this instance and exits.
+		SingleInstance: &application.SingleInstanceOptions{
+			UniqueID: "com.katmusic.app",
+			OnSecondInstanceLaunch: func(d application.SecondInstanceData) {
+				var args []string
+				if len(d.Args) > 1 {
+					args = d.Args[1:]
+				}
+				if paths := services.PathsFromArgs(args, d.WorkingDir); len(paths) > 0 {
+					services.OpenPaths(paths, playerSvc, playlistSvc)
+				} else {
+					uiSvc.ShowMain()
+				}
+			},
+		},
 		Assets: application.AssetOptions{
 			Handler:    application.AssetFileServerFS(assets),
 			Middleware: services.ArtMiddleware(),
@@ -132,9 +148,14 @@ func main() {
 	setupTray(app, playerSvc, uiSvc)
 	setupMiniMenu(playerSvc, uiSvc)
 
-	// OS media controls (MPRIS / media keys) once services are running.
+	// Once services are running: OS media controls (MPRIS / media keys), and
+	// any files given on the command line.
 	app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
 		go mediaBridge.Start()
+		wd, _ := os.Getwd()
+		if paths := services.PathsFromArgs(os.Args[1:], wd); len(paths) > 0 {
+			go services.OpenPaths(paths, playerSvc, playlistSvc)
+		}
 	})
 
 	if c.StartInMini {

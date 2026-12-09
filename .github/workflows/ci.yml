@@ -1,0 +1,133 @@
+# Tests every push and pull request, and builds the Linux .deb and the Windows
+# installer. Pushing a tag like v0.2.0 also publishes both in a GitHub release.
+#
+# Everything runs on Linux: katMusic loads libmpv at run time (the `nocgo`
+# build tag), so the Windows exe cross-compiles without cgo, and NSIS runs here.
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  TASK_VERSION: v3.54.0
+  WAILS_VERSION: v3.0.0
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Go vet (Linux and Windows)
+        run: |
+          go vet -tags nocgo ./...
+          GOOS=windows CGO_ENABLED=0 go vet -tags nocgo ./...
+
+      - name: Go tests
+        run: go test -race -tags nocgo ./internal/... ./services/...
+
+      - name: Frontend type check
+        working-directory: frontend
+        run: |
+          npm ci
+          npx svelte-check --tsconfig ./tsconfig.json --fail-on-warnings
+
+  package:
+    needs: test
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libgtk-4-dev libwebkitgtk-6.0-dev nsis p7zip-full
+          go install github.com/go-task/task/v3/cmd/task@${TASK_VERSION}
+          go install github.com/wailsapp/wails/v3/cmd/wails3@${WAILS_VERSION}
+
+      - name: Version
+        id: version
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=0.0.0" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Cache libmpv
+        uses: actions/cache@v4
+        with:
+          path: build/windows/libmpv
+          key: libmpv-${{ hashFiles('scripts/fetch-libmpv.sh') }}
+
+      - name: Fetch libmpv for Windows
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: scripts/fetch-libmpv.sh
+
+      - name: Linux .deb
+        run: task linux:package VERSION=${{ steps.version.outputs.version }}
+
+      - name: Windows installer
+        run: task windows:package VERSION=${{ steps.version.outputs.version }}
+
+      - name: Name artifacts
+        id: files
+        run: |
+          v=${{ steps.version.outputs.version }}
+          mkdir -p dist
+          mv bin/katmusic.deb "dist/katmusic_${v}_amd64.deb"
+          mv bin/katMusic-amd64-installer.exe "dist/katMusic-${v}-windows-x64-setup.exe"
+          (cd dist && sha256sum * > SHA256SUMS.txt)
+          ls -la dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: katmusic-${{ steps.version.outputs.version }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: package
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true

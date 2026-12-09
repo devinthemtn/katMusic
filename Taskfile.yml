@@ -12,6 +12,8 @@ vars:
   # nocgo: go-mpv loads libmpv at runtime (purego) instead of linking it, so
   # builds need no mpv headers. Wails itself still uses cgo on Linux.
   EXTRA_TAGS: '{{.EXTRA_TAGS | default "nocgo"}}'
+  # Release version for packages and installers (CI passes the git tag).
+  VERSION: '{{.VERSION | default "0.1.0"}}'
 
 includes:
   common: ./build/Taskfile.yml

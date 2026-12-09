@@ -1,10 +1,13 @@
 [Desktop Entry]
 Type=Application
-Name=katmusic
-Exec=katmusic
+Name=katMusic
+Exec=katmusic %U
 Icon=katmusic
-Categories=Development;
+Categories=AudioVideo;Audio;Player;
+Comment=Play your music, with a floating mini bar
 Terminal=false
-Keywords=wails
+Keywords=music;audio;player;mp3;playlist;
 Version=1.0
-StartupNotify=false
+GenericName=Music Player
+StartupNotify=true
+MimeType=audio/mpeg;audio/flac;audio/ogg;audio/opus;audio/mp4;audio/aac;audio/x-wav;audio/x-ms-wma;audio/x-mpegurl;

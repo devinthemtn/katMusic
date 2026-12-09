@@ -1,0 +1,27 @@
+katMusic is MIT-licensed (see LICENSE). It uses the following third-party software.
+
+libmpv (playback)
+  Loaded at run time; not compiled into katMusic.
+  - Linux: the system's libmpv (e.g. the libmpv2 package).
+  - Windows: libmpv-2.dll is shipped next to katmusic.exe. It is an unmodified
+    build from https://github.com/shinchiro/mpv-winbuild-cmake (version in the
+    installer's libmpv-VERSION.txt). mpv is licensed GPLv2-or-later (LGPLv2.1+
+    when built without GPL parts); this build includes FFmpeg and other
+    libraries under GPL/LGPL terms. You may replace the DLL with your own build.
+    Source code: https://github.com/mpv-player/mpv and the build recipes at
+    https://github.com/shinchiro/mpv-winbuild-cmake.
+
+Go libraries (compiled in)
+  github.com/wailsapp/wails/v3      MIT
+  github.com/gen2brain/go-mpv       MIT
+  github.com/dhowden/tag            BSD-2-Clause
+  modernc.org/sqlite                BSD-3-Clause
+  github.com/fsnotify/fsnotify      BSD-3-Clause
+  github.com/godbus/dbus/v5         BSD-2-Clause
+  golang.org/x/sys, golang.org/x/text   BSD-3-Clause
+
+Frontend (bundled)
+  svelte                            MIT
+  @wailsio/runtime                  MIT
+
+Icons are paths from Google's Material Icons (Apache-2.0).
