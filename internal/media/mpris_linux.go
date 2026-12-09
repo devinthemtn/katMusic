@@ -25,7 +25,7 @@ const (
 )
 
 // Start registers katMusic on the session bus as an MPRIS player.
-func Start(h Handler) (Controls, error) {
+func Start(h Handler, _ uintptr) (Controls, error) {
 	conn, err := dbus.ConnectSessionBus()
 	if err != nil {
 		return nil, fmt.Errorf("session bus: %w", err)

@@ -11,10 +11,8 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// Windows: the keyboard's media keys, registered as global hot keys.
-//
-// A follow-up could use SystemMediaTransportControls instead, which also
-// shows the Windows media overlay; that needs WinRT interop.
+// Windows fallback: the keyboard's media keys, registered as global hot keys,
+// for when SystemMediaTransportControls (smtc_windows.go) can't be used.
 
 var (
 	user32               = windows.NewLazySystemDLL("user32.dll")
@@ -52,9 +50,21 @@ type hotkeys struct {
 	done     chan struct{}
 }
 
-// Start registers the media keys. It fails only if none could be registered
-// (another app, such as a running media player, may own them).
-func Start(h Handler) (Controls, error) {
+// Start connects to the Windows media controls (the media overlay, Quick
+// Settings and media keys) for the top-level window hwnd. If that fails it
+// registers the media keys as global hot keys instead.
+func Start(h Handler, hwnd uintptr) (Controls, error) {
+	c, err := startSMTC(h, hwnd)
+	if err == nil {
+		return c, nil
+	}
+	slog.Warn("Windows media controls unavailable; using media-key hot keys", "err", err)
+	return startHotkeys(h)
+}
+
+// startHotkeys registers the media keys. It fails only if none could be
+// registered (another app, such as a running media player, may own them).
+func startHotkeys(h Handler) (Controls, error) {
 	k := &hotkeys{h: h, done: make(chan struct{})}
 	ready := make(chan error, 1)
 	go k.run(ready)

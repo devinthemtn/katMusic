@@ -8,14 +8,14 @@ Built with Go + [Wails v3](https://v3.wails.io) (Svelte + TypeScript UI) and [li
 
 | Done | Next |
 |---|---|
-| Playback through libmpv (all formats), seek, volume, mute | Windows media flyout (SMTC) |
+| Playback through libmpv (all formats), seek, volume, mute | |
 | Queue with shuffle and repeat (off / all / one), drag-and-drop files and folders; play next | |
 | Mini bar: always on top, scroll for volume, double-click to expand, right-click menu | |
 | Settings page: light / dark / system theme, mini bar on top, start as the mini bar | |
 | Tray menu, cover art (embedded or `cover.jpg`), session and window positions restored | |
 | Library: folders scanned into SQLite, watched for changes; Songs / Artists / Albums views with search and column sorting; right-click menu on tracks and albums (play next, go to artist/album, show in folder); durations read from file headers (MP3, FLAC, Ogg/Opus, M4A, WAV, WMA) | |
 | Playlists: create, rename, reorder by dragging, save the queue; M3U/M3U8 import (also by drag-and-drop) and export | |
-| Media keys: MPRIS on Linux (desktop widgets, `playerctl`), global media-key hotkeys on Windows | |
+| Media keys and OS media controls: MPRIS on Linux (desktop widgets, `playerctl`); on Windows the media overlay, Quick Settings and lock screen controls (SMTC, with cover art), falling back to global media-key hotkeys | |
 | Single instance; files opened from the file manager or command line play in the running window | |
 | Packages: Linux `.deb`, Windows installer with libmpv bundled; GitHub Actions CI and tagged releases | |
 
@@ -58,13 +58,23 @@ All builds pass the `nocgo` tag (set in `Taskfile.yml`). With it, `go-mpv` loads
 * The icon is drawn by `scripts/make-icon.py` (needs Pillow). `wails3 generate icons` turns it into `icon.ico`.
 * License: MIT (`LICENSE`). Bundled third-party software is listed in `THIRD_PARTY_NOTICES.txt`.
 
+## Testing the Windows media controls
+
+`internal/media/smtc_windows_test.go` registers with the real Windows media controls. It reads them back through the session manager the overlay uses, and presses Pause and Next. From WSL:
+
+```sh
+T=$(wslpath -u "$(cmd.exe /d /c 'echo %TEMP%' 2>/dev/null | tr -d '\r')")
+GOOS=windows CGO_ENABLED=0 go test -c -tags nocgo -o "$T/media.test.exe" ./internal/media/
+cd /mnt/c && KATMUSIC_SMTC_TEST=1 WSLENV=KATMUSIC_SMTC_TEST "$T/media.test.exe" -test.run SMTC -test.v
+```
+
 ## Layout
 
 ```
 main.go                 app, the two windows, tray, mini-bar context menu
 services/               APIs bound to the frontend: PlayerService, UIService, LibraryService, PlaylistService;
                         /art handler, MediaBridge (player → OS media controls), opening files from args
-internal/media/         MPRIS D-Bus server (Linux), media-key hotkeys (Windows)
+internal/media/         MPRIS D-Bus server (Linux); SMTC through raw WinRT COM, media-key hotkey fallback (Windows)
 internal/player/        libmpv wrapper (audio only, property events)
 internal/queue/         play order, shuffle, repeat
 internal/meta/          tag reading, durations from headers, audio file detection, folder expansion

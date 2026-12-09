@@ -1,6 +1,7 @@
 // Package media connects katMusic to the operating system's media controls:
-// MPRIS on Linux (media keys, desktop widgets, playerctl) and the keyboard
-// media keys on Windows.
+// MPRIS on Linux (media keys, desktop widgets, playerctl) and
+// SystemMediaTransportControls on Windows (the media overlay, Quick Settings,
+// media keys).
 package media
 
 // Status is the playback state.

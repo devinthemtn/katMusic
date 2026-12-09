@@ -7,6 +7,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -74,7 +75,7 @@ func (b *MediaBridge) Start() {
 		},
 		Raise: ui.ShowMain,
 		Quit:  ui.Quit,
-	})
+	}, waitForWindow(ui))
 	if err != nil {
 		slog.Warn("OS media controls unavailable", "err", err)
 		return
@@ -212,4 +213,19 @@ func (b *MediaBridge) cacheEmbeddedArt(path string) string {
 		return ""
 	}
 	return file
+}
+
+// waitForWindow returns the main window's native handle on Windows, waiting
+// briefly: the window is created after ApplicationStarted fires. 0 elsewhere.
+func waitForWindow(ui *UIService) uintptr {
+	if runtime.GOOS != "windows" {
+		return 0
+	}
+	for range 50 {
+		if h := windowHandle(ui); h != 0 {
+			return h
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	return 0
 }

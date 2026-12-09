@@ -2,6 +2,7 @@ package services
 
 import (
 	"os"
+	"runtime"
 	"sync"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -52,6 +53,20 @@ func AttachWindows(u *UIService, main, mini *application.WebviewWindow) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	u.main, u.mini = main, mini
+}
+
+// windowHandle returns the main window's HWND on Windows (where the OS media
+// controls attach to a window), and 0 elsewhere.
+func windowHandle(u *UIService) uintptr {
+	if runtime.GOOS != "windows" {
+		return 0
+	}
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	if u.main == nil {
+		return 0
+	}
+	return uintptr(u.main.NativeWindow())
 }
 
 // Mode returns "full" or "mini".
