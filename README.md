@@ -8,9 +8,10 @@ Built with Go + [Wails v3](https://v3.wails.io) (Svelte + TypeScript UI) and [li
 
 | Done | Next |
 |---|---|
-| Playback through libmpv (all formats), seek, volume, mute | Light/dark theme setting |
-| Queue with shuffle and repeat (off / all / one), drag-and-drop files and folders; play next | Right-click menu on album cards |
+| Playback through libmpv (all formats), seek, volume, mute | Right-click menu on album cards |
+| Queue with shuffle and repeat (off / all / one), drag-and-drop files and folders; play next | |
 | Mini bar: always on top, scroll for volume, double-click to expand, right-click menu | |
+| Settings page: light / dark / system theme, mini bar on top, start as the mini bar | |
 | Tray menu, cover art (embedded or `cover.jpg`), session and window positions restored | Windows media flyout (SMTC) |
 | Library: folders scanned into SQLite, watched for changes; Songs / Artists / Albums views with search and column sorting; right-click menu on tracks (play next, go to artist/album, show in folder); durations read from file headers (MP3, FLAC, Ogg/Opus, M4A, WAV, WMA) | |
 | Playlists: create, rename, reorder by dragging, save the queue; M3U/M3U8 import (also by drag-and-drop) and export | |

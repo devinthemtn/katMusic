@@ -29,3 +29,15 @@ export interface Position {
     "pos": number;
     "duration": number;
 }
+
+/**
+ * Settings are the user preferences shown on the Settings page.
+ */
+export interface Settings {
+    /**
+     * "system", "light" or "dark"
+     */
+    "theme": string;
+    "miniOnTop": boolean;
+    "startInMini": boolean;
+}

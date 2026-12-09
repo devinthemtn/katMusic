@@ -17,6 +17,7 @@
   import FoldersView from "./views/FoldersView.svelte";
   import QueueView from "./views/QueueView.svelte";
   import SongsView from "./views/SongsView.svelte";
+  import SettingsView from "./views/SettingsView.svelte";
 
   startLibrarySync();
   startPlaylistSync();
@@ -44,6 +45,8 @@
         {#key v.id}<PlaylistView id={v.id} />{/key}
       {:else if v.kind === "folders"}
         <FoldersView />
+      {:else if v.kind === "settings"}
+        <SettingsView />
       {/if}
     </section>
   </div>

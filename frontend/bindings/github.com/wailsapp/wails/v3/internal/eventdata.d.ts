@@ -26,6 +26,7 @@ declare module "@wailsio/runtime" {
             "playlists:changed": number;
             "queue:changed": queue$0.Snapshot;
             "ui:mode": string;
+            "ui:settings": services$0.Settings;
         }
     }
 }

@@ -12,6 +12,20 @@ import (
 // EventMode tells both windows which one is active: "full" or "mini".
 const EventMode = "ui:mode"
 
+// EventSettings sends Settings to both windows when one changes.
+const EventSettings = "ui:settings"
+
+func init() {
+	application.RegisterEvent[Settings](EventSettings)
+}
+
+// Settings are the user preferences shown on the Settings page.
+type Settings struct {
+	Theme       string `json:"theme"` // "system", "light" or "dark"
+	MiniOnTop   bool   `json:"miniOnTop"`
+	StartInMini bool   `json:"startInMini"`
+}
+
 // Mini bar size: short enough to sit on another window's title bar.
 const (
 	MiniWidth  = 340
@@ -114,8 +128,9 @@ func (u *UIService) ToggleMini() {
 func (u *UIService) SetMiniOnTop(on bool) {
 	u.cfg.Update(func(c *config.Config) { c.MiniOnTop = on })
 	u.mu.Lock()
-	defer u.mu.Unlock()
 	u.mini.SetAlwaysOnTop(on)
+	u.mu.Unlock()
+	u.settingsChanged()
 }
 
 // MiniOnTop reports whether the mini bar is pinned.
@@ -165,4 +180,61 @@ func (u *UIService) ShowInFolder(path string) error {
 		return err
 	}
 	return revealFile(path)
+}
+
+// GetSettings returns the current preferences.
+func (u *UIService) GetSettings() Settings {
+	c := u.cfg.Get()
+	return Settings{Theme: NormalizeTheme(c.Theme), MiniOnTop: c.MiniOnTop, StartInMini: c.StartInMini}
+}
+
+// SetTheme switches between "system", "light" and "dark".
+func (u *UIService) SetTheme(theme string) {
+	theme = NormalizeTheme(theme)
+	u.cfg.Update(func(c *config.Config) { c.Theme = theme })
+	bg := WindowBackground(theme)
+	u.mu.Lock()
+	for _, w := range []*application.WebviewWindow{u.main, u.mini} {
+		if w != nil {
+			w.SetBackgroundColour(bg)
+		}
+	}
+	u.mu.Unlock()
+	u.settingsChanged()
+}
+
+// SetStartInMini chooses whether katMusic opens as the mini bar.
+func (u *UIService) SetStartInMini(on bool) {
+	u.cfg.Update(func(c *config.Config) { c.StartInMini = on })
+	u.settingsChanged()
+}
+
+func (u *UIService) settingsChanged() {
+	if app := application.Get(); app != nil {
+		app.Event.Emit(EventSettings, u.GetSettings())
+	}
+}
+
+// NormalizeTheme maps unknown values to the default, "dark".
+func NormalizeTheme(theme string) string {
+	switch theme {
+	case "system", "light", "dark":
+		return theme
+	}
+	return "dark"
+}
+
+// WindowBackground is the native window colour for a theme, shown before
+// and behind the page, so a light theme doesn't flash dark.
+func WindowBackground(theme string) application.RGBA {
+	light := theme == "light"
+	if theme == "system" {
+		if app := application.Get(); app != nil && app.Env != nil {
+			light = !app.Env.IsDarkMode()
+		}
+	}
+	if light {
+		return application.NewRGB(246, 246, 249)
+	}
+	return application.NewRGB(18, 18, 24)
 }

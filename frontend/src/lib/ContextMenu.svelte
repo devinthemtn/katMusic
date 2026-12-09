@@ -78,7 +78,7 @@
     border: 1px solid var(--border);
     border-radius: 8px;
     padding: 4px;
-    box-shadow: 0 8px 28px #0009;
+    box-shadow: 0 8px 28px var(--shadow);
     font-size: 13px;
   }
   .head {
@@ -123,7 +123,7 @@
   }
   .danger,
   .danger .ic {
-    color: var(--danger, #ff6b6b);
+    color: var(--danger);
   }
   .sep {
     height: 1px;

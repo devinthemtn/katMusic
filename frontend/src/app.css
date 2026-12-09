@@ -7,11 +7,49 @@
   --text: #e8e8ee;
   --muted: #8d8d9c;
   --accent: #7c9cff;
+  --on-accent: #0b0b10; /* text on an accent background */
+  --play-hover: #fff;
+  --danger: #ff6b6b;
+  --shadow: #000a;
   color-scheme: dark;
   font-family: system-ui, -apple-system, "Segoe UI", Ubuntu, Cantarell, sans-serif;
   font-size: 14px;
   color: var(--text);
   background: var(--bg);
+}
+
+/* Light theme: chosen in Settings, or "system" when the OS is light. */
+:root[data-theme="light"] {
+  --bg: #f6f6f9;
+  --bg-raised: #ffffff;
+  --border: #dcdce4;
+  --hover: #0000000d;
+  --track: #d3d3dc;
+  --text: #1b1b23;
+  --muted: #6a6a7a;
+  --accent: #3b5bdb;
+  --on-accent: #ffffff;
+  --play-hover: #000;
+  --danger: #c42b1c;
+  --shadow: #0003;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: light) {
+  :root[data-theme="system"] {
+    --bg: #f6f6f9;
+    --bg-raised: #ffffff;
+    --border: #dcdce4;
+    --hover: #0000000d;
+    --track: #d3d3dc;
+    --text: #1b1b23;
+    --muted: #6a6a7a;
+    --accent: #3b5bdb;
+    --on-accent: #ffffff;
+    --play-hover: #000;
+    --danger: #c42b1c;
+    --shadow: #0003;
+    color-scheme: light;
+  }
 }
 
 html,
@@ -53,7 +91,7 @@ button {
   border-radius: 50%;
 }
 .icon-btn.play:hover:not(:disabled) {
-  background: #fff;
+  background: var(--play-hover);
 }
 .is-mini .icon-btn.play {
   background: transparent;

@@ -87,7 +87,7 @@
     background: var(--track);
     flex: none;
     margin-left: 28px;
-    box-shadow: 0 8px 24px #0007;
+    box-shadow: 0 8px 24px var(--shadow);
   }
   .ph {
     display: grid;

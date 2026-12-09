@@ -346,7 +346,7 @@
     background: var(--bg-raised);
     border: 1px solid var(--accent);
     border-radius: 10px;
-    box-shadow: 0 8px 28px #000a;
+    box-shadow: 0 8px 28px var(--shadow);
     z-index: 2;
     white-space: nowrap;
   }

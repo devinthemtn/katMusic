@@ -64,7 +64,7 @@
     border: 1px solid var(--border);
     border-radius: 8px;
     padding: 4px;
-    box-shadow: 0 8px 28px #0009;
+    box-shadow: 0 8px 28px var(--shadow);
   }
   .head {
     font-size: 11px;

@@ -84,7 +84,7 @@ func main() {
 		MinHeight:        460,
 		Frameless:        true,
 		EnableFileDrop:   true,
-		BackgroundColour: application.NewRGB(18, 18, 24),
+		BackgroundColour: services.WindowBackground(c.Theme),
 		URL:              "/",
 	}
 	if r := c.MainWindow; r.Valid() {
@@ -107,7 +107,7 @@ func main() {
 		DisableResize:    true,
 		AlwaysOnTop:      c.MiniOnTop,
 		Hidden:           true,
-		BackgroundColour: application.NewRGB(18, 18, 24),
+		BackgroundColour: services.WindowBackground(c.Theme),
 		URL:              "/#/mini",
 		Windows: application.WindowsWindow{
 			HiddenOnTaskbar: true,
@@ -146,7 +146,7 @@ func main() {
 	})
 
 	setupTray(app, playerSvc, uiSvc)
-	setupMiniMenu(playerSvc, uiSvc)
+	setupMiniMenu(app, playerSvc, uiSvc)
 
 	// Once services are running: OS media controls (MPRIS / media keys), and
 	// any files given on the command line.
@@ -189,19 +189,26 @@ func setupTray(app *application.App, p *services.PlayerService, ui *services.UIS
 
 // setupMiniMenu registers the native right-click menu used by the mini bar
 // (CSS: --custom-contextmenu: mini). An HTML menu wouldn't fit in a 32px window.
-func setupMiniMenu(p *services.PlayerService, ui *services.UIService) {
+func setupMiniMenu(app *application.App, p *services.PlayerService, ui *services.UIService) {
 	m := application.NewContextMenu("mini")
 	m.Add("Play / Pause").OnClick(func(*application.Context) { p.TogglePause() })
 	m.Add("Next").OnClick(func(*application.Context) { p.Next() })
 	m.Add("Previous").OnClick(func(*application.Context) { p.Prev() })
 	m.AddSeparator()
-	m.AddCheckbox("Always on top", ui.MiniOnTop()).OnClick(func(ctx *application.Context) {
+	onTop := m.AddCheckbox("Always on top", ui.MiniOnTop()).OnClick(func(ctx *application.Context) {
 		ui.SetMiniOnTop(ctx.ClickedMenuItem().Checked())
 	})
 	m.Add("Full window").OnClick(func(*application.Context) { ui.ExitMini() })
 	m.AddSeparator()
 	m.Add("Quit").OnClick(func(*application.Context) { ui.Quit() })
 	m.Update()
+	// follow changes made on the Settings page
+	app.Event.On(services.EventSettings, func(e *application.CustomEvent) {
+		if s, ok := e.Data.(services.Settings); ok && s.MiniOnTop != onTop.Checked() {
+			onTop.SetChecked(s.MiniOnTop)
+			m.Update()
+		}
+	})
 }
 
 // cacheDir is where generated files (cover art for the OS media controls) go.

@@ -56,14 +56,19 @@
   </div>
 
   <div class="status">
-    {#if lib.scan.running}
-      <div class="scanning">
-        <span class="spinner"></span>
-        Scanning… {lib.scan.total ? `${lib.scan.done}/${lib.scan.total}` : `${lib.scan.found} found`}
-      </div>
-    {:else}
-      {lib.count.toLocaleString()} tracks
-    {/if}
+    <span class="count">
+      {#if lib.scan.running}
+        <span class="scanning">
+          <span class="spinner"></span>
+          Scanning… {lib.scan.total ? `${lib.scan.done}/${lib.scan.total}` : `${lib.scan.found} found`}
+        </span>
+      {:else}
+        {lib.count.toLocaleString()} tracks
+      {/if}
+    </span>
+    <button class="icon-btn" class:on={lib.view.kind === "settings"} title="Settings" onclick={() => go({ kind: "settings" }, true)}>
+      <Icon name="settings" size={16} />
+    </button>
   </div>
 </nav>
 
@@ -161,9 +166,23 @@
     font-weight: 400;
   }
   .status {
-    padding: 8px 10px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 2px 0 10px;
     font-size: 12px;
     color: var(--muted);
+  }
+  .status .count {
+    flex: 1;
+    min-width: 0;
+  }
+  .status .icon-btn {
+    color: var(--muted);
+  }
+  .status .icon-btn:hover,
+  .status .icon-btn.on {
+    color: var(--text);
   }
   .scanning {
     display: flex;

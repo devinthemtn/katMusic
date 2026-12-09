@@ -24,7 +24,7 @@
     border-radius: 6px;
     background: var(--bg-raised);
     border: 1px solid var(--border);
-    box-shadow: 0 6px 20px #0008;
+    box-shadow: 0 6px 20px var(--shadow);
     font-size: 12px;
   }
   .ghost.ok {

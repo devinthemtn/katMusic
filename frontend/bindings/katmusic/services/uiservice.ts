@@ -10,6 +10,10 @@
 // @ts-ignore: Unused imports
 import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wailsio/runtime";
 
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as $models from "./models.js";
+
 /**
  * EnterMini hides the main window and shows the mini bar.
  */
@@ -22,6 +26,13 @@ export function EnterMini(): $CancellablePromise<void> {
  */
 export function ExitMini(): $CancellablePromise<void> {
     return $Call.ByID(871262577);
+}
+
+/**
+ * GetSettings returns the current preferences.
+ */
+export function GetSettings(): $CancellablePromise<$models.Settings> {
+    return $Call.ByID(339947583);
 }
 
 /**
@@ -64,6 +75,20 @@ export function SaveGeometry(): $CancellablePromise<void> {
  */
 export function SetMiniOnTop(on: boolean): $CancellablePromise<void> {
     return $Call.ByID(4232376159, on);
+}
+
+/**
+ * SetStartInMini chooses whether katMusic opens as the mini bar.
+ */
+export function SetStartInMini(on: boolean): $CancellablePromise<void> {
+    return $Call.ByID(717386542, on);
+}
+
+/**
+ * SetTheme switches between "system", "light" and "dark".
+ */
+export function SetTheme(theme: string): $CancellablePromise<void> {
+    return $Call.ByID(2359833935, theme);
 }
 
 /**

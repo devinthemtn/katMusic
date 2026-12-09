@@ -68,7 +68,7 @@
     border: 1px solid var(--border);
     border-radius: 10px;
     padding: 18px;
-    box-shadow: 0 12px 40px #000a;
+    box-shadow: 0 12px 40px var(--shadow);
   }
   h2 {
     margin: 0 0 12px;
@@ -101,7 +101,7 @@
   .primary {
     background: var(--accent);
     border-color: var(--accent);
-    color: #0b0b10;
+    color: var(--on-accent);
     font-weight: 600;
   }
   .primary.danger {

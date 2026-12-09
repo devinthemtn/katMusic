@@ -14,5 +14,6 @@ export {
 
 export type {
     NowPlaying,
-    Position
+    Position,
+    Settings
 } from "./models.js";
