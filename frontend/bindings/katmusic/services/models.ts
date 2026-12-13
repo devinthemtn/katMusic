@@ -30,6 +30,16 @@ export interface BookProgressEvent {
 }
 
 /**
+ * Morph asks the named window ("main" or "mini") to show or hide its content,
+ * with a short fade unless Instant.
+ */
+export interface Morph {
+    "window": string;
+    "visible": boolean;
+    "instant": boolean;
+}
+
+/**
  * NowPlaying is the player status plus the current track.
  */
 export interface NowPlaying {
@@ -74,6 +84,7 @@ export interface Settings {
     "theme": string;
     "miniOnTop": boolean;
     "startInMini": boolean;
+    "animateMini": boolean;
 }
 
 /**

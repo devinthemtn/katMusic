@@ -11,7 +11,7 @@ import (
 func TestRoundTripAndDefaults(t *testing.T) {
 	dir := t.TempDir()
 	s := Open(dir)
-	if c := s.Get(); c.Volume != 80 || !c.MiniOnTop || c.Session.Current != -1 {
+	if c := s.Get(); c.Volume != 80 || !c.MiniOnTop || !c.AnimateMini || c.Session.Current != -1 {
 		t.Fatalf("defaults: %+v", c)
 	}
 	s.Update(func(c *Config) {

@@ -17,6 +17,7 @@ export {
 export type {
     About,
     BookProgressEvent,
+    Morph,
     NowPlaying,
     Position,
     Settings,

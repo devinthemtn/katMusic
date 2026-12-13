@@ -163,3 +163,14 @@ input[type="search"]::-webkit-search-cancel-button {
   cursor: grabbing !important;
   user-select: none !important;
 }
+
+/* Content fade while the window morphs between full and mini (morph.svelte.ts). */
+.morph {
+  transition: opacity 120ms ease;
+}
+.morph.morph-hidden {
+  opacity: 0;
+}
+.morph.morph-instant {
+  transition: none;
+}

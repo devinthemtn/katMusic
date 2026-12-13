@@ -69,6 +69,11 @@ export const QueueChanged = "queue:changed";
 export const UiMode = "ui:mode";
 
 /**
+ * Name of the custom event "ui:morph".
+ */
+export const UiMorph = "ui:morph";
+
+/**
  * Name of the custom event "ui:settings".
  */
 export const UiSettings = "ui:settings";

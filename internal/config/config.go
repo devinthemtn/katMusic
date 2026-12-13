@@ -44,13 +44,14 @@ type Config struct {
 	MiniWindow  Rect    `json:"miniWindow"`
 	MiniOnTop   bool    `json:"miniOnTop"`
 	StartInMini bool    `json:"startInMini"`
+	AnimateMini bool    `json:"animateMini"`
 	Theme       string  `json:"theme"`
 	Session     Session `json:"session"`
 }
 
 // Default returns the settings for a first run.
 func Default() Config {
-	return Config{Volume: 80, MiniOnTop: true, Theme: "dark", Session: Session{Current: -1, Repeat: queue.RepeatOff}}
+	return Config{Volume: 80, MiniOnTop: true, AnimateMini: true, Theme: "dark", Session: Session{Current: -1, Repeat: queue.RepeatOff}}
 }
 
 // Store guards a Config and its file.

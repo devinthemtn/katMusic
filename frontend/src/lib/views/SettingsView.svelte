@@ -52,6 +52,13 @@
       </div>
       <input type="checkbox" class="switch" checked={settings.startInMini} onchange={(e) => call(UIService.SetStartInMini(e.currentTarget.checked))} />
     </label>
+    <label class="row">
+      <div class="label">
+        Animate switching
+        <small>The window glides into the mini bar and back. Turn off for an instant switch.</small>
+      </div>
+      <input type="checkbox" class="switch" checked={settings.animateMini} onchange={(e) => call(UIService.SetAnimateMini(e.currentTarget.checked))} />
+    </label>
   </section>
 
   <section>

@@ -23,6 +23,7 @@
   import { startBookSync } from "./books.svelte";
   import HelpDialog from "./HelpDialog.svelte";
   import { onShortcut } from "./shortcuts.svelte";
+  import { morph } from "./morph.svelte";
 
   startLibrarySync();
   startBookSync();
@@ -32,7 +33,7 @@
 
 <svelte:window onkeydown={onShortcut} />
 
-<div class="full">
+<div class="full morph" class:morph-hidden={morph.hidden} class:morph-instant={morph.instant}>
   <TitleBar />
   <div class="middle">
     <Sidebar />

@@ -78,6 +78,13 @@ export function SaveGeometry(): $CancellablePromise<void> {
 }
 
 /**
+ * SetAnimateMini turns the full <-> mini morph animation on or off.
+ */
+export function SetAnimateMini(on: boolean): $CancellablePromise<void> {
+    return $Call.ByID(3613596002, on);
+}
+
+/**
  * SetMiniOnTop pins or unpins the mini bar above other windows.
  */
 export function SetMiniOnTop(on: boolean): $CancellablePromise<void> {

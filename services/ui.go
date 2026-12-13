@@ -4,6 +4,7 @@ import (
 	"os"
 	"runtime"
 	"sync"
+	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
@@ -16,8 +17,21 @@ const EventMode = "ui:mode"
 // EventSettings sends Settings to both windows when one changes.
 const EventSettings = "ui:settings"
 
+// EventMorph fades one window's content in or out while the windows morph
+// between full and mini.
+const EventMorph = "ui:morph"
+
 func init() {
 	application.RegisterEvent[Settings](EventSettings)
+	application.RegisterEvent[Morph](EventMorph)
+}
+
+// Morph asks the named window ("main" or "mini") to show or hide its content,
+// with a short fade unless Instant.
+type Morph struct {
+	Window  string `json:"window"`
+	Visible bool   `json:"visible"`
+	Instant bool   `json:"instant"`
 }
 
 // Settings are the user preferences shown on the Settings page.
@@ -25,12 +39,25 @@ type Settings struct {
 	Theme       string `json:"theme"` // "system", "light" or "dark"
 	MiniOnTop   bool   `json:"miniOnTop"`
 	StartInMini bool   `json:"startInMini"`
+	AnimateMini bool   `json:"animateMini"`
 }
 
 // Mini bar size: short enough to sit on another window's title bar.
 const (
 	MiniWidth  = 340
 	MiniHeight = 32
+)
+
+// Main window minimum size.
+const (
+	MainMinWidth  = 720
+	MainMinHeight = 460
+)
+
+// Timing of the full <-> mini morph.
+const (
+	fadeTime  = 120 * time.Millisecond
+	morphTime = 220 * time.Millisecond
 )
 
 // UIService switches between the full window and the floating mini bar.
@@ -45,6 +72,9 @@ type UIService struct {
 	main *application.WebviewWindow
 	mini *application.WebviewWindow
 	mode string
+	// switching is set while a morph animation runs; mode changes are
+	// ignored until it ends.
+	switching bool
 }
 
 // About is what the About box shows.
@@ -107,11 +137,88 @@ func (u *UIService) Mode() string {
 // EnterMini hides the main window and shows the mini bar.
 func (u *UIService) EnterMini() {
 	u.mu.Lock()
-	defer u.mu.Unlock()
-	if u.mode == "mini" {
+	if u.mode == "mini" || u.switching {
+		u.mu.Unlock()
 		return
 	}
 	u.saveMainLocked()
+	u.placeMiniLocked()
+	if !u.canMorphLocked() {
+		u.mini.Show()
+		u.main.Hide()
+		u.setModeLocked("mini")
+		u.mu.Unlock()
+		return
+	}
+	u.switching = true
+	from, to := u.main.Bounds(), u.mini.Bounds()
+	u.mu.Unlock()
+
+	// fade the content out, shrink the main window onto the mini bar's spot,
+	// then swap windows and fade the bar's content in
+	morph("mini", false, true)
+	morph("main", false, false)
+	time.Sleep(fadeTime)
+	u.main.SetMinSize(1, 1)
+	animateBounds(u.main, from, to, morphTime)
+
+	u.mu.Lock()
+	u.mini.Show()
+	u.main.Hide()
+	u.main.SetBounds(from)
+	u.main.SetMinSize(MainMinWidth, MainMinHeight)
+	u.switching = false
+	u.setModeLocked("mini")
+	u.mu.Unlock()
+	morph("main", true, true)
+	morph("mini", true, false)
+}
+
+// ExitMini hides the mini bar and restores the main window.
+func (u *UIService) ExitMini() {
+	u.mu.Lock()
+	if u.mode == "full" || u.switching {
+		u.mu.Unlock()
+		return
+	}
+	u.saveMiniLocked()
+	if !u.canMorphLocked() {
+		u.mini.Hide()
+		u.main.Show()
+		u.main.Focus()
+		u.setModeLocked("full")
+		u.mu.Unlock()
+		return
+	}
+	u.switching = true
+	from, to := u.mini.Bounds(), u.main.Bounds()
+	if r := u.cfg.Get().MainWindow; to.Width <= 0 && r.Valid() {
+		to = application.Rect{X: r.X, Y: r.Y, Width: r.W, Height: r.H}
+	}
+	u.mu.Unlock()
+
+	// fade the bar out, put the (blank) main window over it and grow it back
+	morph("main", false, true)
+	morph("mini", false, false)
+	time.Sleep(fadeTime)
+	u.main.SetMinSize(1, 1)
+	u.main.SetBounds(from)
+	u.main.Show()
+	u.mini.Hide()
+	animateBounds(u.main, from, to, morphTime)
+	u.main.SetMinSize(MainMinWidth, MainMinHeight)
+
+	u.mu.Lock()
+	u.main.Focus()
+	u.switching = false
+	u.setModeLocked("full")
+	u.mu.Unlock()
+	morph("main", true, false)
+	morph("mini", true, true)
+}
+
+// placeMiniLocked moves the (hidden) mini bar to where it should appear.
+func (u *UIService) placeMiniLocked() {
 	c := u.cfg.Get()
 	if c.MiniWindow.Valid() {
 		u.mini.SetPosition(c.MiniWindow.X, c.MiniWindow.Y)
@@ -122,25 +229,64 @@ func (u *UIService) EnterMini() {
 		u.mini.SetPosition(x+max(0, w-MiniWidth-160), y)
 	}
 	u.mini.SetAlwaysOnTop(c.MiniOnTop)
-	u.main.Hide()
-	u.mini.Show()
-	u.mode = "mini"
-	emit(EventMode, u.mode)
 }
 
-// ExitMini hides the mini bar and restores the main window.
-func (u *UIService) ExitMini() {
-	u.mu.Lock()
-	defer u.mu.Unlock()
-	if u.mode == "full" {
-		return
+func (u *UIService) setModeLocked(mode string) {
+	u.mode = mode
+	emit(EventMode, mode)
+}
+
+// canMorphLocked reports whether to animate the switch: the setting is on,
+// the main window is a normal visible-or-restorable window, and windows can
+// be positioned (not on native Wayland).
+func (u *UIService) canMorphLocked() bool {
+	if !u.cfg.Get().AnimateMini || nativeWayland() {
+		return false
 	}
-	u.saveMiniLocked()
-	u.mini.Hide()
-	u.main.Show()
-	u.main.Focus()
-	u.mode = "full"
-	emit(EventMode, u.mode)
+	if u.main.IsMaximised() || u.main.IsMinimised() || u.main.IsFullscreen() {
+		return false
+	}
+	// entering mini from a hidden main window (e.g. at startup) has nothing to animate
+	return u.mode == "mini" || u.main.IsVisible()
+}
+
+func nativeWayland() bool {
+	return runtime.GOOS == "linux" && os.Getenv("WAYLAND_DISPLAY") != "" && os.Getenv("GDK_BACKEND") != "x11"
+}
+
+func morph(window string, visible, instant bool) {
+	emit(EventMorph, Morph{Window: window, Visible: visible, Instant: instant})
+}
+
+// animateBounds moves and resizes w from one rect to another, easing in and out.
+func animateBounds(w *application.WebviewWindow, from, to application.Rect, d time.Duration) {
+	const frame = 16 * time.Millisecond
+	lerp := func(a, b int, t float64) int { return a + int(float64(b-a)*t+0.5) }
+	start := time.Now()
+	tick := time.NewTicker(frame)
+	defer tick.Stop()
+	for range tick.C {
+		p := float64(time.Since(start)) / float64(d)
+		if p >= 1 {
+			break
+		}
+		t := easeInOutCubic(p)
+		w.SetBounds(application.Rect{
+			X:      lerp(from.X, to.X, t),
+			Y:      lerp(from.Y, to.Y, t),
+			Width:  lerp(from.Width, to.Width, t),
+			Height: lerp(from.Height, to.Height, t),
+		})
+	}
+	w.SetBounds(to)
+}
+
+func easeInOutCubic(p float64) float64 {
+	if p < 0.5 {
+		return 4 * p * p * p
+	}
+	q := -2*p + 2
+	return 1 - q*q*q/2
 }
 
 // ShowMain brings the full window to the front (leaving mini mode if needed).
@@ -151,6 +297,9 @@ func (u *UIService) ShowMain() {
 	}
 	u.mu.Lock()
 	defer u.mu.Unlock()
+	if u.switching {
+		return
+	}
 	if u.main.IsMinimised() {
 		u.main.UnMinimise()
 	}
@@ -195,6 +344,9 @@ func (u *UIService) Quit() {
 func (u *UIService) SaveGeometry() {
 	u.mu.Lock()
 	defer u.mu.Unlock()
+	if u.switching {
+		return // mid-animation bounds aren't worth saving
+	}
 	if u.mode == "mini" {
 		u.saveMiniLocked()
 	} else {
@@ -228,7 +380,7 @@ func (u *UIService) ShowInFolder(path string) error {
 // GetSettings returns the current preferences.
 func (u *UIService) GetSettings() Settings {
 	c := u.cfg.Get()
-	return Settings{Theme: NormalizeTheme(c.Theme), MiniOnTop: c.MiniOnTop, StartInMini: c.StartInMini}
+	return Settings{Theme: NormalizeTheme(c.Theme), MiniOnTop: c.MiniOnTop, StartInMini: c.StartInMini, AnimateMini: c.AnimateMini}
 }
 
 // SetTheme switches between "system", "light" and "dark".
@@ -249,6 +401,12 @@ func (u *UIService) SetTheme(theme string) {
 // SetStartInMini chooses whether katMusic opens as the mini bar.
 func (u *UIService) SetStartInMini(on bool) {
 	u.cfg.Update(func(c *config.Config) { c.StartInMini = on })
+	u.settingsChanged()
+}
+
+// SetAnimateMini turns the full <-> mini morph animation on or off.
+func (u *UIService) SetAnimateMini(on bool) {
+	u.cfg.Update(func(c *config.Config) { c.AnimateMini = on })
 	u.settingsChanged()
 }
 

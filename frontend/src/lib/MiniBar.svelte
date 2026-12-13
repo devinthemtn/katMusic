@@ -3,6 +3,7 @@
   import Icon from "./Icon.svelte";
   import SeekBar from "./SeekBar.svelte";
   import Transport from "./Transport.svelte";
+  import { morph } from "./morph.svelte";
   import { artURL, call, fmtTime, inBook, player } from "./player.svelte";
 
   let artFailed = $state(false);
@@ -38,7 +39,9 @@
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
-  class="mini"
+  class="mini morph"
+  class:morph-hidden={morph.hidden}
+  class:morph-instant={morph.instant}
   ondblclick={() => call(UIService.ExitMini())}
   onwheel={wheel}
   title={track ? `${label}\n${fmtTime(player.pos)} / ${fmtTime(player.duration)} · vol ${Math.round(player.now.volume)}%` : "Right-click for menu"}

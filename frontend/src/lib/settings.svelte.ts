@@ -4,7 +4,7 @@ import { UIService } from "../../bindings/katmusic/services";
 import type { Settings } from "../../bindings/katmusic/services/models";
 import { UiSettings } from "../../bindings/events";
 
-export const settings = $state<Settings>({ theme: "dark", miniOnTop: true, startInMini: false });
+export const settings = $state<Settings>({ theme: "dark", miniOnTop: true, startInMini: false, animateMini: true });
 
 function apply(s: Settings) {
   Object.assign(settings, s);
