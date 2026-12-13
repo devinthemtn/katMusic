@@ -16,12 +16,22 @@ Download the latest release from **[GitHub Releases](https://github.com/devinthe
 
 ### Windows 10 / 11
 
-1. Download `katMusic-<version>-windows-x64-setup.exe`.
-2. Run it. It installs for your account into `%LocalAppData%\Programs\katMusic` with no admin prompt, and adds Start menu and desktop shortcuts. libmpv is included.
+1. Open the **[latest release](https://github.com/devinthemtn/katMusic/releases/latest)** (or browse [all releases](https://github.com/devinthemtn/katMusic/releases)).
+2. Under **Assets**, download `katMusic-<version>-windows-x64-setup.exe`.
+3. Run it. If SmartScreen warns you, see [Windows prompts](#windows-prompts) below.
+4. The installer puts katMusic in `%LocalAppData%\Programs\katMusic` for your account only, with no admin prompt. It also adds Start menu and desktop shortcuts.
+5. Open **katMusic** from the Start menu and add your music folders under **Settings → Library**.
 
-The installer isn't code-signed yet, so Windows SmartScreen may warn about it: choose **More info → Run anyway**. The first time you cast to a speaker, Windows asks whether katMusic may use the network: allow it on **private networks**.
+You don't need to install anything else. libmpv, which does the playback, comes with the installer. katMusic also needs the Microsoft WebView2 Runtime. Windows 11 and any up-to-date Windows 10 already have it, and if it's missing the installer downloads and installs it, which needs an internet connection.
 
-Uninstall from **Settings → Apps**. Your library and settings are kept.
+To uninstall, go to **Settings → Apps**. Your library and settings stay in place.
+
+#### Windows prompts
+
+Windows may show two prompts. Both are expected:
+
+* **"Windows protected your PC" (SmartScreen)** when you run the installer. It appears because the installer isn't code-signed yet. Click **More info**, then **Run anyway**.
+* **"Windows Defender Firewall has blocked some features of this app"** the first time you cast to a Chromecast or Google speaker. Speakers download the music from katMusic, so it needs to accept connections on your network. Tick **Private networks** and click **Allow access**. You don't need to allow public networks. If you clicked Cancel by mistake, casting won't work until you allow katMusic under **Windows Security → Firewall & network protection → Allow an app through firewall**.
 
 ### Ubuntu / Debian
 
@@ -88,7 +98,7 @@ Things to know:
 * The computer and the speakers must be on the same network. A Cast speaker downloads what it plays, so while casting katMusic serves the queued files over HTTP on your LAN address. It serves only queued files, under random links.
 * Speakers play MP3, FLAC, Ogg/Vorbis, Opus, M4A/AAC and WAV. WMA, APE, WavPack and AIFF files are skipped with a message, and so is ALAC in `.m4a`, which speakers refuse.
 * There's a short gap between tracks, because the speaker plays one file at a time.
-* Firewalls: on Windows, allow katMusic on private networks when asked. A machine-wide install (`INSTALL_SCOPE=machine`) adds that rule itself. On Linux with `ufw`, allow incoming connections from your LAN.
+* Firewalls: on Windows, allow katMusic on private networks when asked (see [Windows prompts](#windows-prompts)). A machine-wide install (`INSTALL_SCOPE=machine`) adds that rule itself. On Linux with `ufw`, allow incoming connections from your LAN.
 
 ### Library and playlists
 
