@@ -275,3 +275,64 @@ func TestScanReadsDurationsAndBackfillsOnce(t *testing.T) {
 		t.Fatalf("third scan re-read %d files, want 0", n)
 	}
 }
+
+// A compilation (one folder, several artists, no album artist tag) is one
+// album by "Various Artists"; same-named albums by one artist each, in
+// other folders, stay separate; an album artist tag wins.
+func TestCompilationsAreOneAlbum(t *testing.T) {
+	ctx := context.Background()
+	music := t.TempDir()
+	comp := filepath.Join(music, "Classic Rock Hits")
+	writeMP3(t, filepath.Join(comp, "CD1", "01.mp3"), song("Rock 1", "Boston", "Classic Rock Hits", "1"))
+	writeMP3(t, filepath.Join(comp, "CD1", "02.mp3"), song("Rock 2", "Bon Jovi", "Classic Rock Hits", "2"))
+	writeMP3(t, filepath.Join(comp, "CD2", "01.mp3"), song("Rock 3", "Bread", "Classic Rock Hits", "1"))
+	writeMP3(t, filepath.Join(music, "Queen", "1.mp3"), song("Q1", "Queen", "Greatest Hits", "1"))
+	writeMP3(t, filepath.Join(music, "Queen", "2.mp3"), song("Q2", "Queen", "Greatest Hits", "2"))
+	writeMP3(t, filepath.Join(music, "ABBA", "1.mp3"), song("A1", "ABBA", "Greatest Hits", "1"))
+	tagged := song("T1", "Guest", "Duets", "1")
+	tagged["TPE2"] = "Star"
+	writeMP3(t, filepath.Join(music, "Duets", "1.mp3"), tagged)
+	tagged = song("T2", "Other Guest", "Duets", "2")
+	tagged["TPE2"] = "Star"
+	writeMP3(t, filepath.Join(music, "Duets", "2.mp3"), tagged)
+	l := newLib(t)
+	l.AddFolder(music)
+	l.Scan(ctx, nil)
+
+	albums, err := l.Albums(ctx, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]int{}
+	for _, a := range albums {
+		got[a.Artist+" / "+a.Title] = a.Tracks
+	}
+	want := map[string]int{
+		"ABBA / Greatest Hits":                  1,
+		"Queen / Greatest Hits":                 2,
+		"Star / Duets":                          2,
+		VariousArtists + " / Classic Rock Hits": 3,
+	}
+	if len(got) != len(want) {
+		t.Fatalf("albums %v, want %v", got, want)
+	}
+	for k, n := range want {
+		if got[k] != n {
+			t.Errorf("%s: %d tracks, want %d (all: %v)", k, got[k], n, got)
+		}
+	}
+
+	if tr, _ := l.AlbumTracks(ctx, VariousArtists, "classic rock hits"); len(tr) != 3 {
+		t.Errorf("compilation tracks: %d, want 3", len(tr))
+	}
+	if tr, _ := l.AlbumTracks(ctx, "Queen", "Greatest Hits"); len(tr) != 2 {
+		t.Errorf("Queen's Greatest Hits: %d tracks, want 2", len(tr))
+	}
+	// an artist's page lists the compilation they're on, whole
+	if a, _ := l.Albums(ctx, "bread"); len(a) != 1 || a[0].Artist != VariousArtists || a[0].Tracks != 3 {
+		t.Errorf("albums with Bread: %+v", a)
+	}
+	if a, _ := l.Albums(ctx, "star"); len(a) != 1 || a[0].Title != "Duets" {
+		t.Errorf("albums by Star: %+v", a)
+	}
+}

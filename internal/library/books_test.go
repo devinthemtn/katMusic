@@ -355,3 +355,30 @@ func TestBookFolderInsideMusicFolder(t *testing.T) {
 		t.Errorf("book files: %d", len(d.FileList))
 	}
 }
+
+// Empty "audio" files, like the placeholders HP Sure Click leaves in its
+// ~BROMIUM folders, aren't books; on Windows its Hidden+System folders are
+// skipped outright (hidden_windows_test.go).
+func TestEmptyFilesAreNotBooks(t *testing.T) {
+	l := newLib(t)
+	root := t.TempDir()
+	touch(t, filepath.Join(root, "Real Book", "01.mp3"))
+	for _, n := range []string{"01.mp3", "02.mp3"} {
+		p := filepath.Join(root, "Real Book", "~BROMIUM", n)
+		os.MkdirAll(filepath.Dir(p), 0o755)
+		if err := os.WriteFile(p, nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := l.AddBookFolder(root); err != nil {
+		t.Fatal(err)
+	}
+	fp := &fakeProber{calls: map[string]int{}}
+	if err := l.ScanBooks(context.Background(), fp.probe, nil); err != nil {
+		t.Fatal(err)
+	}
+	all, _ := l.Books(BooksAll, "")
+	if len(all) != 1 || all[0].Title != "Real Book" {
+		t.Fatalf("books: %+v", all)
+	}
+}

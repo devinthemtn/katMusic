@@ -88,16 +88,16 @@ func (l *Library) ScanFolder(ctx context.Context, dir string, progress func(Prog
 			return ctx.Err()
 		}
 		if d.IsDir() {
-			if path != dir && (isHidden(d.Name()) || slices.Contains(bookDirs, path)) {
+			if path != dir && (skipEntry(path, d) || slices.Contains(bookDirs, path)) {
 				return filepath.SkipDir
 			}
 			return nil
 		}
-		if !meta.IsAudio(path) {
+		if !meta.IsAudio(path) || skipEntry(path, d) {
 			return nil
 		}
 		info, err := d.Info()
-		if err != nil {
+		if err != nil || info.Size() == 0 { // an empty file can't be audio
 			return nil
 		}
 		files = append(files, fileInfo{path: path, mtime: info.ModTime().Unix(), size: info.Size()})
@@ -173,7 +173,7 @@ func (l *Library) UpdateFiles(ctx context.Context, paths []string) error {
 			gone = append(gone, path)
 			continue
 		}
-		if info.IsDir() || !meta.IsAudio(path) {
+		if info.IsDir() || !meta.IsAudio(path) || info.Size() == 0 || skipPath(path) {
 			continue
 		}
 		id, ok, err := l.folderFor(path)
@@ -374,5 +374,3 @@ func (l *Library) deletePaths(paths []string) error {
 	}
 	return tx.Commit()
 }
-
-func isHidden(name string) bool { return len(name) > 1 && name[0] == '.' }

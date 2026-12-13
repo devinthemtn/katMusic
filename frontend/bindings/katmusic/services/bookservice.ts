@@ -24,6 +24,14 @@ export function AddFolder(dir: string): $CancellablePromise<void> {
 }
 
 /**
+ * Authors lists books (filter and search as for Books) by author, then by
+ * series, for the Audiobooks view's Authors list.
+ */
+export function Authors(filter: string, search: string): $CancellablePromise<library$0.AuthorShelf[] | null> {
+    return $Call.ByID(1616344775, filter, search);
+}
+
+/**
  * Book returns a book with its files and chapters.
  */
 export function Book(id: number): $CancellablePromise<library$0.BookDetail> {
@@ -113,6 +121,14 @@ export function Rescan(): $CancellablePromise<void> {
  */
 export function ScanStatus(): $CancellablePromise<library$0.Progress> {
     return $Call.ByID(72552594);
+}
+
+/**
+ * SetNames sets a book's title and author as the user wants them, kept
+ * across rescans. Empty values go back to the automatic names.
+ */
+export function SetNames(id: number, title: string, author: string): $CancellablePromise<void> {
+    return $Call.ByID(2215227353, id, title, author);
 }
 
 /**

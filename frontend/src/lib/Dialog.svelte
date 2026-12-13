@@ -3,20 +3,23 @@
 
   let input = $state<HTMLInputElement>();
   let value = $state("");
+  let author = $state("");
 
   $effect(() => {
     const d = dialog.current;
-    if (d?.kind === "prompt") {
-      value = d.value;
+    if (d?.kind === "prompt" || d?.kind === "names") {
+      value = d.kind === "prompt" ? d.value : d.name;
+      if (d.kind === "names") author = d.author;
       queueMicrotask(() => input?.select());
     }
   });
 
-  function close(ok: boolean) {
+  function close(ok: boolean, auto = false) {
     const d = dialog.current;
     if (!d) return;
     dialog.current = null;
     if (d.kind === "prompt") d.resolve(ok ? value.trim() || null : null);
+    else if (d.kind === "names") d.resolve(auto ? "auto" : ok ? { name: value.trim(), author: author.trim() } : null);
     else d.resolve(ok);
   }
 
@@ -37,16 +40,22 @@
       <h2>{d.title}</h2>
       {#if d.kind === "prompt"}
         <input bind:this={input} bind:value spellcheck="false" />
+      {:else if d.kind === "names"}
+        <label>Title <input bind:this={input} bind:value spellcheck="false" /></label>
+        <label>Author <input bind:value={author} spellcheck="false" /></label>
       {:else}
         <p>{d.message}</p>
       {/if}
       <div class="buttons">
+        {#if d.kind === "names" && d.edited}
+          <button class="btn auto" title="Use the names from the tags and folder again" onclick={() => close(false, true)}>Use automatic</button>
+        {/if}
         <button class="btn" onclick={() => close(false)}>Cancel</button>
         <button
           class="btn primary"
           class:danger={d.kind === "confirm" && d.danger}
-          disabled={d.kind === "prompt" && !value.trim()}
-          onclick={() => close(true)}>{d.ok}</button
+          disabled={(d.kind === "prompt" || d.kind === "names") && !value.trim()}
+          onclick={() => close(true)}>{d.kind === "names" ? "Save" : d.ok}</button
         >
       </div>
     </div>
@@ -91,6 +100,20 @@
   }
   input:focus {
     border-color: var(--accent);
+  }
+  label {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-bottom: 10px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  label input {
+    font-size: 14px;
+  }
+  .auto {
+    margin-right: auto;
   }
   .buttons {
     display: flex;

@@ -1,7 +1,8 @@
 <script lang="ts">
   import { BookService } from "../../../bindings/katmusic/services";
-  import type { Book } from "../../../bindings/katmusic/internal/library/models";
+  import type { AuthorShelf, Book } from "../../../bindings/katmusic/internal/library/models";
   import BookCard from "../BookCard.svelte";
+  import BookTree from "../BookTree.svelte";
   import Icon from "../Icon.svelte";
   import ViewHeader from "../ViewHeader.svelte";
   import { go, lib } from "../library.svelte";
@@ -17,6 +18,16 @@
     { value: "finished", label: "Finished" },
   ];
   let filter = $state("all");
+
+  // Grid of covers, or Authors (author > series > book), remembered
+  const layoutKey = "katmusic.bookLayout";
+  let layout = $state<"grid" | "authors">(localStorage.getItem(layoutKey) === "authors" ? "authors" : "grid");
+  function setLayout(l: "grid" | "authors") {
+    layout = l;
+    localStorage.setItem(layoutKey, l);
+  }
+  let shelves = $state<AuthorShelf[]>([]);
+
   let list = $state<Book[]>([]);
   let recent = $state<Book[]>([]);
   let loaded = $state(false);
@@ -25,11 +36,13 @@
     bk.version;
     const f = filter;
     const q = lib.search;
+    const byAuthor = layout === "authors";
     let cancelled = false;
-    Promise.all([BookService.Books(f, q), BookService.ContinueListening()]).then(([b, r]) => {
+    Promise.all([BookService.Books(f, q), BookService.ContinueListening(), byAuthor ? BookService.Authors(f, q) : null]).then(([b, r, a]) => {
       if (cancelled) return;
       list = b ?? [];
       recent = r ?? [];
+      if (a) shelves = a;
       loaded = true;
     });
     return () => {
@@ -97,13 +110,26 @@
       {#each filters as f}
         <button role="radio" aria-checked={filter === f.value} class:on={filter === f.value} onclick={() => (filter = f.value)}>{f.label}</button>
       {/each}
-      <button class="sort" title="Sort books" aria-haspopup="menu" onclick={sortMenu}>Sort: {sortLabel} ▾</button>
+      {#if layout === "grid"}
+        <button class="sort" title="Sort books" aria-haspopup="menu" onclick={sortMenu}>Sort: {sortLabel} ▾</button>
+      {/if}
+      <div class="layout" class:alone={layout !== "grid"} role="radiogroup" aria-label="View">
+        <button role="radio" aria-checked={layout === "grid"} class:on={layout === "grid"} title="Covers" onclick={() => setLayout("grid")}
+          ><Icon name="album" size={16} /></button
+        >
+        <button role="radio" aria-checked={layout === "authors"} class:on={layout === "authors"} title="By author and series" onclick={() => setLayout("authors")}
+          ><Icon name="artist" size={16} /></button
+        >
+      </div>
     </div>
 
     {#if loaded && list.length === 0}
       <p class="none">
         {lib.search.trim() ? "No books match your search." : filter === "all" ? (bk.scan.running ? "Looking for books…" : "No books found in your audiobook folders yet.") : "No books here."}
       </p>
+    {:else if layout === "authors"}
+      <!-- searching opens everything, so matches aren't hidden in closed rows -->
+      <BookTree {shelves} expandAll={!!lib.search.trim()} />
     {:else}
       <div class="grid">
         {#each sorted as book (book.id)}
@@ -154,6 +180,18 @@
   }
   .chips .sort:hover {
     border-color: var(--border);
+  }
+  .layout {
+    display: flex;
+    gap: 2px;
+  }
+  .layout.alone {
+    margin-left: auto;
+  }
+  .chips .layout button {
+    display: grid;
+    place-items: center;
+    padding: 3px 8px;
   }
   .chips button.on {
     background: var(--accent);

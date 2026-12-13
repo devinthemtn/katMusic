@@ -23,6 +23,25 @@ export interface Artist {
 }
 
 /**
+ * AuthorShelf is one author in the Audiobooks view's Authors list: their
+ * series, then their books that aren't in one.
+ */
+export interface AuthorShelf {
+    "name": string;
+
+    /**
+     * in series and not
+     */
+    "books": number;
+    "series": Series[] | null;
+
+    /**
+     * books in no series
+     */
+    "other": Book[] | null;
+}
+
+/**
  * Book is a row of the Audiobooks view.
  */
 export interface Book {
@@ -43,6 +62,11 @@ export interface Book {
     "addedAt": number;
     "files": number;
     "chapters": number;
+
+    /**
+     * Edited is true when the user set the title or author themselves.
+     */
+    "edited": boolean;
     "progress": BookProgress;
 }
 
@@ -67,6 +91,11 @@ export interface BookDetail {
     "addedAt": number;
     "files": number;
     "chapters": number;
+
+    /**
+     * Edited is true when the user set the title or author themselves.
+     */
+    "edited": boolean;
     "progress": BookProgress;
     "fileList": BookFile[] | null;
     "chapterList": Chapter[] | null;
@@ -182,6 +211,14 @@ export interface Progress {
      * tracks dropped because the file is gone
      */
     "removed": number;
+}
+
+/**
+ * Series is a series of books by an author, in reading order.
+ */
+export interface Series {
+    "name": string;
+    "books": Book[] | null;
 }
 
 /**

@@ -24,16 +24,18 @@ import (
 
 // Book is a row of the Audiobooks view.
 type Book struct {
-	ID        int64        `json:"id"`
-	Path      string       `json:"path"`
-	Title     string       `json:"title"`
-	Author    string       `json:"author"`
-	CoverPath string       `json:"coverPath"` // an audio file; /art?path= finds its cover
-	Duration  float64      `json:"duration"`
-	AddedAt   int64        `json:"addedAt"` // unix seconds
-	Files     int          `json:"files"`
-	Chapters  int          `json:"chapters"`
-	Progress  BookProgress `json:"progress"`
+	ID        int64   `json:"id"`
+	Path      string  `json:"path"`
+	Title     string  `json:"title"`
+	Author    string  `json:"author"`
+	CoverPath string  `json:"coverPath"` // an audio file; /art?path= finds its cover
+	Duration  float64 `json:"duration"`
+	AddedAt   int64   `json:"addedAt"` // unix seconds
+	Files     int     `json:"files"`
+	Chapters  int     `json:"chapters"`
+	// Edited is true when the user set the title or author themselves.
+	Edited   bool         `json:"edited"`
+	Progress BookProgress `json:"progress"`
 }
 
 // BookProgress is where a book was left off.
@@ -215,16 +217,16 @@ func (l *Library) ScanBookFolder(ctx context.Context, root string, probe Chapter
 			return ctx.Err()
 		}
 		if d.IsDir() {
-			if path != root && isHidden(d.Name()) {
+			if path != root && skipEntry(path, d) {
 				return filepath.SkipDir
 			}
 			return nil
 		}
-		if isHidden(d.Name()) || !meta.IsAudio(path) {
+		if !meta.IsAudio(path) || skipEntry(path, d) {
 			return nil
 		}
 		info, err := d.Info()
-		if err != nil {
+		if err != nil || info.Size() == 0 { // an empty file can't be audio
 			return nil
 		}
 		key := bookKey(root, path)
@@ -284,7 +286,9 @@ func (l *Library) ScanBookFolder(ctx context.Context, root string, probe Chapter
 		p.Done++
 		report(p)
 	}
-	return nil
+	// titles and authors, for the whole folder: series are decided together
+	_, err = l.retitleBooks(root)
+	return err
 }
 
 // bookKey is the book an audio file belongs to.
@@ -426,10 +430,11 @@ func (l *Library) indexBook(folderID int64, root string, b bookCandidate, probe 
 	}
 	defer tx.Rollback()
 	if _, err := tx.Exec(`
-		INSERT INTO books(folder_id, path, title, author, cover_path, duration) VALUES (?, ?, ?, ?, ?, ?)
-		ON CONFLICT(path) DO UPDATE SET folder_id = excluded.folder_id, title = excluded.title,
-			author = excluded.author, cover_path = excluded.cover_path, duration = excluded.duration`,
-		folderID, b.path, title, author, b.files[0].path, total); err != nil {
+		INSERT INTO books(folder_id, path, title, author, tag_title, tag_author, cover_path, duration) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT(path) DO UPDATE SET folder_id = excluded.folder_id,
+			tag_title = excluded.tag_title, tag_author = excluded.tag_author,
+			cover_path = excluded.cover_path, duration = excluded.duration`,
+		folderID, b.path, title, author, title, author, b.files[0].path, total); err != nil {
 		return err
 	}
 	var id int64
@@ -540,12 +545,13 @@ const bookCols = `b.id, b.path, b.title, b.author, b.cover_path, b.duration, b.a
 	(SELECT count(*) FROM book_chapters c WHERE c.book_id = b.id),
 	coalesce(p.file_pos, 0), coalesce(p.position, 0),
 	coalesce((SELECT sum(f.duration) FROM book_files f WHERE f.book_id = b.id AND f.position < p.file_pos), 0) + coalesce(p.position, 0),
-	coalesce(p.speed, 1), coalesce(p.finished, 0), coalesce(p.updated_at, 0)`
+	coalesce(p.speed, 1), coalesce(p.finished, 0), coalesce(p.updated_at, 0),
+	b.user_title <> '' OR b.user_author <> ''`
 
 func scanBook(s interface{ Scan(...any) error }) (Book, error) {
 	var b Book
 	err := s.Scan(&b.ID, &b.Path, &b.Title, &b.Author, &b.CoverPath, &b.Duration, &b.AddedAt, &b.Files, &b.Chapters,
-		&b.Progress.FilePos, &b.Progress.Position, &b.Progress.Offset, &b.Progress.Speed, &b.Progress.Finished, &b.Progress.UpdatedAt)
+		&b.Progress.FilePos, &b.Progress.Position, &b.Progress.Offset, &b.Progress.Speed, &b.Progress.Finished, &b.Progress.UpdatedAt, &b.Edited)
 	b.Progress.Started = b.Progress.Offset > 0 || b.Progress.Finished
 	return b, err
 }

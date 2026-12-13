@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Album } from "../../bindings/katmusic/internal/library/models";
   import Icon from "./Icon.svelte";
-  import { go } from "./library.svelte";
+  import { go, VARIOUS } from "./library.svelte";
   import { artURL } from "./player.svelte";
   import { LibraryService, PlayerService, UIService } from "../../bindings/katmusic/services";
   import { startTrackDrag, toQueueTrack } from "./dragTracks.svelte";
@@ -45,7 +45,7 @@
         { label: "Add to playlist…", icon: "playlistAdd", action: withTracks((t) => pickPlaylist(at, t)) },
         "separator",
         { label: "Open album", icon: "album", action: () => go({ kind: "album", artist: album.artist, title: album.title }) },
-        ...(album.artist ? [{ label: `Go to ${album.artist}`, icon: "artist", action: () => go({ kind: "artist", name: album.artist }) }] : []),
+        ...(album.artist && album.artist !== VARIOUS ? [{ label: `Go to ${album.artist}`, icon: "artist", action: () => go({ kind: "artist", name: album.artist }) }] : []),
         { label: "Show in folder", icon: "folder", action: withTracks((t) => UIService.ShowInFolder(t[0].path)) },
       ],
       album.title || "Unknown album",

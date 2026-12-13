@@ -21,6 +21,10 @@ export type View =
   | { kind: "bookfolders" }
   | { kind: "settings" };
 
+// The artist shown for a compilation (library.VariousArtists in Go). It has
+// no artist page of its own: its tracks are by their own artists.
+export const VARIOUS = "Various Artists";
+
 export const lib = $state({
   /** Bumped whenever the index changes; views re-query when it does. */
   version: 0,

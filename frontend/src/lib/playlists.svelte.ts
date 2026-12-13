@@ -36,7 +36,11 @@ function refresh() {
 
 type DialogState =
   | { kind: "prompt"; title: string; value: string; ok: string; resolve: (v: string | null) => void }
-  | { kind: "confirm"; title: string; message: string; ok: string; danger: boolean; resolve: (v: boolean) => void };
+  | { kind: "confirm"; title: string; message: string; ok: string; danger: boolean; resolve: (v: boolean) => void }
+  | { kind: "names"; title: string; name: string; author: string; edited: boolean; resolve: (v: BookNames | "auto" | null) => void };
+
+/** A book's title and author as the user typed them. */
+export type BookNames = { name: string; author: string };
 
 export const dialog = $state({ current: null as DialogState | null });
 
@@ -49,6 +53,16 @@ export function askName(title: string, value = "", ok = "Save"): Promise<string 
 export function confirmAction(title: string, message: string, ok = "OK", danger = false): Promise<boolean> {
   return new Promise((resolve) => {
     dialog.current = { kind: "confirm", title, message, ok, danger, resolve };
+  });
+}
+
+/**
+ * Asks for a book's title and author. Resolves with the names, "auto" to go
+ * back to the automatic ones (offered when edited), or null if cancelled.
+ */
+export function askBookNames(title: string, name: string, author: string, edited: boolean): Promise<BookNames | "auto" | null> {
+  return new Promise((resolve) => {
+    dialog.current = { kind: "names", title, name, author, edited, resolve };
   });
 }
 

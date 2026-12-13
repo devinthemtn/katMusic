@@ -215,6 +215,12 @@ func (b *BookService) Books(filter string, search string) ([]library.Book, error
 	return b.lib.Books(library.BookFilter(filter), search)
 }
 
+// Authors lists books (filter and search as for Books) by author, then by
+// series, for the Audiobooks view's Authors list.
+func (b *BookService) Authors(filter string, search string) ([]library.AuthorShelf, error) {
+	return b.lib.Authors(library.BookFilter(filter), search)
+}
+
 // ContinueListening lists started, unfinished books, most recent first.
 func (b *BookService) ContinueListening() ([]library.Book, error) {
 	return b.lib.ContinueListening(12)
@@ -322,6 +328,16 @@ func (b *BookService) MarkFinished(id int64, finished bool) error {
 	}
 	b.mu.Unlock()
 	if err := b.lib.SetBookFinished(id, finished); err != nil {
+		return err
+	}
+	emit(EventBooksChanged, nil)
+	return nil
+}
+
+// SetNames sets a book's title and author as the user wants them, kept
+// across rescans. Empty values go back to the automatic names.
+func (b *BookService) SetNames(id int64, title, author string) error {
+	if err := b.lib.SetBookNames(id, title, author); err != nil {
 		return err
 	}
 	emit(EventBooksChanged, nil)

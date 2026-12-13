@@ -92,7 +92,7 @@ func (w *Watcher) AddFolder(dir string) {
 		if err != nil || !d.IsDir() {
 			return nil
 		}
-		if path != dir && isHidden(d.Name()) {
+		if path != dir && skipEntry(path, d) {
 			return filepath.SkipDir
 		}
 		if err := w.fw.Add(path); err != nil {
@@ -142,7 +142,7 @@ func (w *Watcher) loop() {
 }
 
 func (w *Watcher) handle(ev fsnotify.Event) {
-	if isHidden(filepath.Base(ev.Name)) {
+	if skipPath(ev.Name) {
 		return
 	}
 	w.mu.Lock()

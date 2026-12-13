@@ -149,11 +149,6 @@ func (l *Library) ArtistTracks(ctx context.Context, artist string) ([]Track, err
 	return l.queryTracks(ctx, "SELECT "+trackCols+" FROM tracks WHERE "+artistExpr+" = ? COLLATE NOCASE OR artist = ? COLLATE NOCASE ORDER BY year, "+albumOrder, artist, artist)
 }
 
-// AlbumTracks returns an album's tracks in disc/track order.
-func (l *Library) AlbumTracks(ctx context.Context, artist, album string) ([]Track, error) {
-	return l.queryTracks(ctx, "SELECT "+trackCols+" FROM tracks WHERE "+artistExpr+" = ? COLLATE NOCASE AND album = ? COLLATE NOCASE ORDER BY disc_no, track_no, path", artist, album)
-}
-
 // Artists lists artists by name.
 func (l *Library) Artists(ctx context.Context) ([]Artist, error) {
 	rows, err := l.db.QueryContext(ctx, `
@@ -167,35 +162,6 @@ func (l *Library) Artists(ctx context.Context) ([]Artist, error) {
 	for rows.Next() {
 		var a Artist
 		if err := rows.Scan(&a.Name, &a.Albums, &a.Tracks); err != nil {
-			return nil, err
-		}
-		out = append(out, a)
-	}
-	return out, rows.Err()
-}
-
-// Albums lists albums, optionally only one artist's, by artist then album
-// (or by year when filtered to one artist).
-func (l *Library) Albums(ctx context.Context, artist string) ([]Album, error) {
-	q := `SELECT album, ` + artistExpr + ` AS a, max(year), count(*), sum(duration), min(path)
-		FROM tracks`
-	var args []any
-	order := " ORDER BY album = '', a COLLATE NOCASE, album COLLATE NOCASE"
-	if artist != "" {
-		q += " WHERE " + artistExpr + " = ? COLLATE NOCASE"
-		args = append(args, artist)
-		order = " ORDER BY album = '', max(year), album COLLATE NOCASE"
-	}
-	q += " GROUP BY album COLLATE NOCASE, a COLLATE NOCASE" + order
-	rows, err := l.db.QueryContext(ctx, q, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := []Album{}
-	for rows.Next() {
-		var a Album
-		if err := rows.Scan(&a.Title, &a.Artist, &a.Year, &a.Tracks, &a.Duration, &a.ArtPath); err != nil {
 			return nil, err
 		}
 		out = append(out, a)

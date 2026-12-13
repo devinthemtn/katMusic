@@ -4,6 +4,15 @@ import type { Book } from "../../bindings/katmusic/internal/library/models";
 import { openMenu, type MenuItem } from "./contextMenu.svelte";
 import { call, fmtTime, player } from "./player.svelte";
 import { fmtSpeed, speeds } from "./bookmath";
+import { askBookNames } from "./playlists.svelte";
+
+/** Lets the user correct a book's title and author. */
+export async function editBookNames(b: Book) {
+  const r = await askBookNames("Edit title and author", b.title, b.author, b.edited);
+  if (r === null) return;
+  if (r === "auto") call(BookService.SetNames(b.id, "", ""));
+  else call(BookService.SetNames(b.id, r.name, r.author));
+}
 
 /** Opens the speed menu below the clicked element, for book id. */
 export function speedMenu(e: MouseEvent, id: number, current: number) {
@@ -51,6 +60,7 @@ export function bookMenu(e: MouseEvent, b: Book, open?: () => void) {
       b.progress.finished
         ? { label: "Mark as not finished", icon: "close", action: () => call(BookService.MarkFinished(b.id, false)) }
         : { label: "Mark as finished", icon: "check", action: () => call(BookService.MarkFinished(b.id, true)) },
+      { label: "Edit title and author…", icon: "edit", action: () => editBookNames(b) },
       { label: "Show in folder", icon: "folder", action: () => call(UIService.ShowInFolder(b.coverPath)) },
     ],
     b.title,

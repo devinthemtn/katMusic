@@ -86,7 +86,8 @@ Audiobooks get their own mode, not just a playlist of long tracks:
 * **Real chapters.** Chapter markers are read from the files (m4b, MP3 ID3 `CHAP`, mka/ogg). Without markers, each file is a chapter. Previous / next and the media keys move by chapter, and the seek bar shows the current chapter.
 * **Your place is never lost.** The position in every book is saved as you listen, so you can switch between books, or to music and back, and resume where you were.
 * **Listening controls.** Each book has its own playback speed, with natural pitch. Skip buttons go back 15 s and forward 30 s. The sleep timer can stop after N minutes or at the end of the chapter, and fades out.
-* **Your shelf.** "Continue listening", progress and time left for each book, and mark finished / not finished.
+* **Your shelf.** "Continue listening", progress and time left for each book, and mark finished / not finished. Browse as covers, or by author and series: authors open into their series, series into their books, in reading order.
+* **Clean titles.** When a series' tags are a mess, its books are named from their folders ("Amber Book 08 - Sign of Chaos" rather than a tag saying "Amber 06"). Right-click a book to set its title and author yourself.
 * **Works while casting.** Books play on Google Cast speakers too (speed 0.5–2× there), keeping chapters and saved positions.
 
 Add audiobook folders under **Settings → Library**, or on the Audiobooks page.

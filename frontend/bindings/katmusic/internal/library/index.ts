@@ -4,6 +4,7 @@
 export type {
     Album,
     Artist,
+    AuthorShelf,
     Book,
     BookDetail,
     BookFile,
@@ -12,5 +13,6 @@ export type {
     Item,
     Playlist,
     Progress,
+    Series,
     Track
 } from "./models.js";

@@ -103,6 +103,13 @@ var migrations = []string{
 		finished   INTEGER NOT NULL DEFAULT 0,
 		updated_at INTEGER NOT NULL DEFAULT (unixepoch())
 	);`,
+	// 5: book titles and authors as the tags give them, and as the user set
+	// them; title and author are then what's shown (see booktitles.go)
+	`ALTER TABLE books ADD COLUMN tag_title TEXT NOT NULL DEFAULT '';
+	ALTER TABLE books ADD COLUMN tag_author TEXT NOT NULL DEFAULT '';
+	ALTER TABLE books ADD COLUMN user_title TEXT NOT NULL DEFAULT '';
+	ALTER TABLE books ADD COLUMN user_author TEXT NOT NULL DEFAULT '';
+	UPDATE books SET tag_title = title, tag_author = author;`,
 }
 
 // Open opens (creating if needed) the library database at path and migrates it.

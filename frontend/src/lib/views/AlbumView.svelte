@@ -3,7 +3,7 @@
   import type { Track } from "../../../bindings/katmusic/internal/library/models";
   import Icon from "../Icon.svelte";
   import TrackList from "../TrackList.svelte";
-  import { back, enqueue, go, lib, playFrom, toQueue } from "../library.svelte";
+  import { back, enqueue, go, lib, playFrom, toQueue, VARIOUS } from "../library.svelte";
   import { pickPlaylist } from "../playlists.svelte";
   import { artURL, fmtTime } from "../player.svelte";
 
@@ -40,7 +40,11 @@
   <div class="info">
     <div class="kind">Album</div>
     <h1>{title || "Unknown album"}</h1>
-    <button class="artist" onclick={() => go({ kind: "artist", name: artist })}>{artist || "Unknown artist"}</button>
+    {#if artist === VARIOUS}
+      <span class="artist plain">{artist}</span>
+    {:else}
+      <button class="artist" onclick={() => go({ kind: "artist", name: artist })}>{artist || "Unknown artist"}</button>
+    {/if}
     <div class="meta">
       {[year || "", `${tracks.length} tracks`, total ? fmtTime(total) : ""].filter(Boolean).join(" · ")}
     </div>
@@ -116,6 +120,9 @@
     padding: 0;
     font-weight: 600;
     cursor: pointer;
+  }
+  .artist.plain {
+    cursor: default;
   }
   .artist:hover {
     text-decoration: underline;
