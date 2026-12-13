@@ -34,7 +34,7 @@ Unicode true
 ## Include the wails tools
 ####
 !include "wails_tools.nsh"
-!include "katmusic_assoc.nsh"
+!include "katmusic.nsh"
 
 # These two must be four numbers, so a pre-release ("1.2.0-rc1") uses its
 # numeric part, passed as KATMUSIC_NUMVERSION; the text fields keep it whole.
@@ -94,6 +94,8 @@ Section
 
     !insertmacro wails.webview2runtime
 
+    !insertmacro katmusic.closeRunning
+
     SetOutPath $INSTDIR
     
     !insertmacro wails.files
@@ -124,6 +126,8 @@ SectionEnd
 
 Section "uninstall" 
     !insertmacro wails.setShellContext
+
+    !insertmacro katmusic.closeRunning
 
     RMDir /r "$AppData\${PRODUCT_EXECUTABLE}" # Remove the WebView2 DataPath
 

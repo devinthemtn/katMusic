@@ -26,7 +26,7 @@ katMusic is added to **Open with** for audio files (MP3, FLAC, M4A/M4B, Ogg, Opu
 
 You don't need to install anything else. libmpv, which does the playback, comes with the installer. katMusic also needs the Microsoft WebView2 Runtime. Windows 11 and any up-to-date Windows 10 already have it, and if it's missing the installer downloads and installs it, which needs an internet connection.
 
-To update, install the new version over the old one. Your library and settings stay in place. katMusic tells you when a new version is out (see [Updates](#updates)).
+To update, install the new version over the old one. A running katMusic is closed first. Your library and settings stay in place. katMusic tells you when a new version is out (see [Updates](#updates)).
 
 To uninstall, go to **Settings → Apps**. Your library and settings stay in place.
 
@@ -179,6 +179,7 @@ The version shown in About comes from the build (`-ldflags "-X main.version=…"
 * **Linux `.deb`:** depends on `libmpv2`, GTK 4 and WebKitGTK 6. It installs `/usr/bin/katmusic` and a menu entry that also opens audio files.
 * **Windows installer (NSIS):** per user by default. Pass `INSTALL_SCOPE=machine` for Program Files, plus a firewall rule for casting. It bundles `libmpv-2.dll`, which `scripts/fetch-libmpv.sh` downloads from a pinned shinchiro release and checks against a pinned SHA-256. To update it, run the script with the new tag (it checks GitHub's digest and prints the hash), then pin that tag and hash in the script.
 * Both packages build on Linux/WSL, because the Windows build needs no cgo: `sudo apt install nsis p7zip-full`.
+* **winget:** `scripts/winget-manifests.sh [tag]` writes a release's manifests into `bin/winget/manifests/…` in winget-pkgs' layout; check them with `winget validate --manifest <folder>`. After the first version is accepted into [winget-pkgs](https://github.com/microsoft/winget-pkgs), CI's `winget` job opens the pull request for each new tag with [komac](https://github.com/russellbanks/Komac). It needs a `WINGET_TOKEN` secret: a classic token with the `public_repo` scope, from the account that has a fork of winget-pkgs. Without the secret the job is skipped.
 * **CI** (`.github/workflows/ci.yml`): every push and PR runs vet (Linux and Windows), the tests and svelte-check, then builds both packages as workflow artifacts. Pushing a `v*` tag publishes them in a GitHub release with `SHA256SUMS.txt`, with the version taken from the tag.
 * **Releasing:** bump the `VERSION` default in `Taskfile.yml`, commit and push, wait for CI, then push an annotated tag `vX.Y.Z`.
 * **Icon:** the source is `build/appicon.svg`. `task icon` renders it to `build/appicon.png` and the About box's 96 px copy (`scripts/make-icon.sh`: headless Edge on WSL, or Chromium; needs Pillow), then regenerates `icon.ico`.
@@ -219,8 +220,8 @@ internal/library/       SQLite index (library.db), scanner, fsnotify watcher, qu
 internal/playlist/      M3U/M3U8 reading and writing
 frontend/src/           Svelte UI: FullView, MiniBar (window loaded at /#/mini)
 frontend/bindings/      generated TS bindings (wails3 generate bindings)
-build/                  icons, .desktop/nfpm (Linux), NSIS installer + version info (Windows)
-scripts/                fetch-libmpv.sh, fetch-release.sh, install.sh, make-icon.sh
+build/                  icons, .desktop/nfpm (Linux), NSIS installer (katmusic.nsh: file types, closing a running app) + version info (Windows)
+scripts/                fetch-libmpv.sh, fetch-release.sh, install.sh, make-icon.sh, winget-manifests.sh
 ```
 
 ## License
