@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"time"
 
 	"katmusic/internal/queue"
 )
@@ -47,11 +48,14 @@ type Config struct {
 	AnimateMini bool    `json:"animateMini"`
 	Theme       string  `json:"theme"`
 	Session     Session `json:"session"`
+	// CheckUpdates looks for a newer release on GitHub, at most once a day.
+	CheckUpdates    bool      `json:"checkUpdates"`
+	LastUpdateCheck time.Time `json:"lastUpdateCheck,omitzero"`
 }
 
 // Default returns the settings for a first run.
 func Default() Config {
-	return Config{Volume: 80, MiniOnTop: true, AnimateMini: true, Theme: "dark", Session: Session{Current: -1, Repeat: queue.RepeatOff}}
+	return Config{Volume: 80, MiniOnTop: true, AnimateMini: true, CheckUpdates: true, Theme: "dark", Session: Session{Current: -1, Repeat: queue.RepeatOff}}
 }
 
 // Store guards a Config and its file.

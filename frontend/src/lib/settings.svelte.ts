@@ -1,10 +1,20 @@
-// User preferences (theme, mini bar), kept in sync across both windows.
+// User preferences (theme, mini bar, update check), kept in sync across both
+// windows, and news of a newer katMusic release.
 import { Events } from "@wailsio/runtime";
 import { UIService } from "../../bindings/katmusic/services";
-import type { Settings } from "../../bindings/katmusic/services/models";
-import { UiSettings } from "../../bindings/events";
+import type { Settings, UpdateInfo } from "../../bindings/katmusic/services/models";
+import { UiSettings, UiUpdate } from "../../bindings/events";
 
-export const settings = $state<Settings>({ theme: "dark", miniOnTop: true, startInMini: false, animateMini: true });
+// A newer release, once the daily check (or "Check now") has found one.
+export const update = $state<{ info: UpdateInfo | null }>({ info: null });
+
+export const settings = $state<Settings>({
+  theme: "dark",
+  miniOnTop: true,
+  startInMini: false,
+  animateMini: true,
+  checkUpdates: true,
+});
 
 function apply(s: Settings) {
   Object.assign(settings, s);
@@ -19,4 +29,10 @@ export function startSettingsSync() {
   started = true;
   Events.On(UiSettings, (ev) => apply(ev.data));
   UIService.GetSettings().then(apply);
+  Events.On(UiUpdate, (ev) => (update.info = ev.data));
+  UIService.LastUpdate()
+    .then((u) => {
+      if (u.available) update.info = u;
+    })
+    .catch(() => {});
 }

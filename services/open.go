@@ -6,7 +6,10 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"sort"
 	"strings"
+	"sync"
+	"time"
 )
 
 // PathsFromArgs turns command-line arguments (without the program name) into
@@ -70,4 +73,53 @@ func OpenPaths(paths []string, player *PlayerService, playlists *PlaylistService
 	if err != nil {
 		slog.Warn("open files", "err", err)
 	}
+}
+
+// OpenBatcher gathers paths opened in quick succession and hands them on as
+// one batch. Explorer starts katMusic once per selected file, so "Open with"
+// on five files arrives as five separate launches; without this each would
+// replace the queue and only the last file would be left.
+type OpenBatcher struct {
+	delay time.Duration
+	open  func([]string)
+
+	mu      sync.Mutex
+	pending []string
+	timer   *time.Timer
+}
+
+// NewOpenBatcher calls open with everything added, sorted by path, once
+// delay has passed without another Add.
+func NewOpenBatcher(delay time.Duration, open func([]string)) *OpenBatcher {
+	return &OpenBatcher{delay: delay, open: open}
+}
+
+// Add queues paths for the next batch.
+func (b *OpenBatcher) Add(paths []string) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.pending = append(b.pending, paths...)
+	if b.timer != nil {
+		b.timer.Stop()
+	}
+	b.timer = time.AfterFunc(b.delay, b.flush)
+}
+
+func (b *OpenBatcher) flush() {
+	b.mu.Lock()
+	paths := b.pending
+	b.pending, b.timer = nil, nil
+	b.mu.Unlock()
+	if len(paths) == 0 {
+		return
+	}
+	sort.Strings(paths)
+	// the same file can arrive twice (a double-click while starting up)
+	out := paths[:1]
+	for _, p := range paths[1:] {
+		if p != out[len(out)-1] {
+			out = append(out, p)
+		}
+	}
+	b.open(out)
 }

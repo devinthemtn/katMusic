@@ -5,6 +5,7 @@
   import { createPlaylist, importPlaylists, pl } from "./playlists.svelte";
   import { drag } from "./dragTracks.svelte";
   import { help } from "./shortcuts.svelte";
+  import { update } from "./settings.svelte";
 
   const items: { kind: View["kind"]; label: string; icon: IconName; also?: View["kind"][] }[] = [
     { kind: "queue", label: "Now playing", icon: "queue" },
@@ -57,6 +58,12 @@
     {/each}
   </div>
 
+  {#if update.info}
+    <button class="update" title="Open settings to get katMusic {update.info.version}" onclick={() => go({ kind: "settings" }, true)}>
+      <Icon name="download" size={14} />
+      <span>Update available: {update.info.version}</span>
+    </button>
+  {/if}
   <div class="status">
     <span class="count">
       {#if lib.scan.running}
@@ -167,6 +174,24 @@
     font-size: 11px;
     color: var(--muted);
     font-weight: 400;
+  }
+  .update {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 6px 2px 2px;
+    padding: 6px 10px;
+    border: 1px solid var(--accent);
+    border-radius: 6px;
+    background: none;
+    color: var(--accent);
+    font-size: 12px;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+  }
+  .update:hover {
+    background: var(--hover);
   }
   .status {
     display: flex;

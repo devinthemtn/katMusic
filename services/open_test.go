@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestPathsFromArgs(t *testing.T) {
@@ -36,5 +37,41 @@ func TestPathsFromArgs(t *testing.T) {
 	want := []string{song, song, sub}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %q\nwant %q", got, want)
+	}
+}
+
+func TestOpenBatcher(t *testing.T) {
+	got := make(chan []string, 4)
+	b := NewOpenBatcher(30*time.Millisecond, func(p []string) { got <- p })
+
+	// three launches close together become one sorted batch, without duplicates
+	b.Add([]string{"c.mp3"})
+	b.Add([]string{"a.mp3", "c.mp3"})
+	time.Sleep(10 * time.Millisecond)
+	b.Add([]string{"b.mp3"})
+
+	select {
+	case p := <-got:
+		if want := []string{"a.mp3", "b.mp3", "c.mp3"}; !reflect.DeepEqual(p, want) {
+			t.Fatalf("batch = %v, want %v", p, want)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("no batch")
+	}
+
+	// a later open is a batch of its own
+	b.Add([]string{"d.mp3"})
+	select {
+	case p := <-got:
+		if want := []string{"d.mp3"}; !reflect.DeepEqual(p, want) {
+			t.Fatalf("second batch = %v, want %v", p, want)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("no second batch")
+	}
+	select {
+	case p := <-got:
+		t.Fatalf("unexpected extra batch %v", p)
+	case <-time.After(60 * time.Millisecond):
 	}
 }

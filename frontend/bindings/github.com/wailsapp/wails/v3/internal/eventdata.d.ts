@@ -33,6 +33,7 @@ declare module "@wailsio/runtime" {
             "ui:mode": string;
             "ui:morph": services$0.Morph;
             "ui:settings": services$0.Settings;
+            "ui:update": services$0.UpdateInfo;
         }
     }
 }

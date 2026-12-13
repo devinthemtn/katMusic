@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
@@ -44,6 +45,10 @@ func main() {
 	bookSvc := services.NewBookService(libSvc, playerSvc)
 	services.AttachBooks(playerSvc, bookSvc)
 	mediaBridge := services.NewMediaBridge(playerSvc, uiSvc, cacheDir())
+	// Explorer launches katMusic once per selected file: open them together.
+	opener := services.NewOpenBatcher(400*time.Millisecond, func(paths []string) {
+		services.OpenPaths(paths, playerSvc, playlistSvc)
+	})
 
 	app := application.New(application.Options{
 		Name:        "katMusic",
@@ -65,7 +70,7 @@ func main() {
 					args = d.Args[1:]
 				}
 				if paths := services.PathsFromArgs(args, d.WorkingDir); len(paths) > 0 {
-					services.OpenPaths(paths, playerSvc, playlistSvc)
+					opener.Add(paths)
 				} else {
 					uiSvc.ShowMain()
 				}

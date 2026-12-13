@@ -22,7 +22,11 @@ Download the latest release from **[GitHub Releases](https://github.com/devinthe
 4. The installer puts katMusic in `%LocalAppData%\Programs\katMusic` for your account only, with no admin prompt. It also adds Start menu and desktop shortcuts.
 5. Open **katMusic** from the Start menu and add your music folders under **Settings → Library**.
 
+katMusic is added to **Open with** for audio files (MP3, FLAC, M4A/M4B, Ogg, Opus, WAV, WMA and more) and M3U playlists. To make it the default player, go to **Settings → Apps → Default apps → katMusic** and choose the file types. You can also select several files in File Explorer and open them together: they're all queued.
+
 You don't need to install anything else. libmpv, which does the playback, comes with the installer. katMusic also needs the Microsoft WebView2 Runtime. Windows 11 and any up-to-date Windows 10 already have it, and if it's missing the installer downloads and installs it, which needs an internet connection.
+
+To update, install the new version over the old one. Your library and settings stay in place. katMusic tells you when a new version is out (see [Updates](#updates)).
 
 To uninstall, go to **Settings → Apps**. Your library and settings stay in place.
 
@@ -129,6 +133,10 @@ Things to know:
 | `Ctrl+Shift+M` | Switch to the mini bar |
 | `Ctrl+A`, `Enter`, `Delete`, `Esc` | In track lists: select all, play, remove (queue and playlists), clear the selection |
 | `?` or `F1` | Help and About |
+
+### Updates
+
+Once a day, katMusic asks GitHub for the latest release. When there's a newer one, the sidebar shows **Update available**, and Settings links to the release page. Nothing is downloaded or installed for you. This is the only network request katMusic makes on its own; turn it off under **Settings → Updates**, where **Check now** checks right away.
 
 ## Notes for Linux and WSL
 

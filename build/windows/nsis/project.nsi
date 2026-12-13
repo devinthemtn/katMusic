@@ -34,6 +34,7 @@ Unicode true
 ## Include the wails tools
 ####
 !include "wails_tools.nsh"
+!include "katmusic_assoc.nsh"
 
 # The version information for this two must consist of 4 parts
 VIProductVersion "${INFO_PRODUCTVERSION}.0"
@@ -103,6 +104,7 @@ Section
     CreateShortCut "$DESKTOP\${INFO_PRODUCTNAME}.lnk" "$INSTDIR\${PRODUCT_EXECUTABLE}"
 
     !insertmacro wails.associateFiles
+    !insertmacro katmusic.associate
     !insertmacro wails.associateCustomProtocols
 
     ; Casting: speakers fetch the music from katMusic over the LAN, and answer
@@ -127,6 +129,7 @@ Section "uninstall"
     Delete "$DESKTOP\${INFO_PRODUCTNAME}.lnk"
 
     !insertmacro wails.unassociateFiles
+    !insertmacro katmusic.unassociate
     !insertmacro wails.unassociateCustomProtocols
 
     !if "${WAILS_INSTALL_SCOPE}" != "user"

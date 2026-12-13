@@ -83,3 +83,8 @@ export const UiMorph = "ui:morph";
  */
 export const UiSettings = "ui:settings";
 
+/**
+ * Name of the custom event "ui:update".
+ */
+export const UiUpdate = "ui:update";
+

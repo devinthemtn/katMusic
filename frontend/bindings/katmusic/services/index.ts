@@ -22,5 +22,6 @@ export type {
     NowPlaying,
     Position,
     Settings,
-    SleepStatus
+    SleepStatus,
+    UpdateInfo
 } from "./models.js";

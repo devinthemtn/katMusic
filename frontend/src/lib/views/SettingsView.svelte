@@ -4,7 +4,28 @@
   import ViewHeader from "../ViewHeader.svelte";
   import { go } from "../library.svelte";
   import { call } from "../player.svelte";
-  import { settings } from "../settings.svelte";
+  import { settings, update } from "../settings.svelte";
+  import { Browser } from "@wailsio/runtime";
+
+  let checking = $state(false);
+  let checkResult = $state("");
+
+  async function checkNow() {
+    checking = true;
+    checkResult = "";
+    try {
+      const u = await UIService.CheckForUpdate();
+      if (u.err) checkResult = u.err;
+      else if (u.available) {
+        update.info = u;
+        checkResult = `katMusic ${u.version} is available.`;
+      } else checkResult = `You have the latest version${u.version ? ` (${u.version})` : ""}.`;
+    } catch {
+      checkResult = "Couldn't check for updates.";
+    } finally {
+      checking = false;
+    }
+  }
 
   const themes = [
     { value: "system", label: "System" },
@@ -76,6 +97,33 @@
         <small>Kept apart from music. Each folder of files, or each .m4b, is a book; katMusic remembers where you left off.</small>
       </div>
       <button class="btn" onclick={() => go({ kind: "bookfolders" })}><Icon name="book" size={16} /> Manage folders</button>
+    </div>
+  </section>
+
+  <section>
+    <h3>Updates</h3>
+    <label class="row">
+      <div class="label">
+        Check for updates
+        <small>Once a day, katMusic asks GitHub for the latest release and tells you when there's a newer one. Nothing is installed for you.</small>
+      </div>
+      <input type="checkbox" class="switch" checked={settings.checkUpdates} onchange={(e) => call(UIService.SetCheckUpdates(e.currentTarget.checked))} />
+    </label>
+    <div class="row">
+      <div class="label">
+        {#if update.info}
+          katMusic {update.info.version} is available
+          <small>Download it from the release page and run the installer. Your library and settings are kept.</small>
+        {:else}
+          Check now
+          <small>{checkResult || "See whether a newer version is out."}</small>
+        {/if}
+      </div>
+      {#if update.info}
+        <button class="btn" onclick={() => update.info && call(Browser.OpenURL(update.info.url))}>Open release page</button>
+      {:else}
+        <button class="btn" disabled={checking} onclick={checkNow}>{checking ? "Checking…" : "Check now"}</button>
+      {/if}
     </div>
   </section>
 </div>

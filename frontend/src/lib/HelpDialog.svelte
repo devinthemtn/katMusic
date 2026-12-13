@@ -6,6 +6,7 @@
   import appIcon from "../assets/appicon-96.png";
   import { help, shortcutGroups } from "./shortcuts.svelte";
   import { call } from "./player.svelte";
+  import { update } from "./settings.svelte";
 
   let about = $state<About | null>(null);
   let box = $state<HTMLDivElement>();
@@ -53,6 +54,12 @@
         </button>
         — source, releases and issue reports.
       </p>
+      {#if update.info}
+        <p class="lead">
+          <strong>katMusic {update.info.version} is available.</strong>
+          <button class="link" onclick={() => update.info && call(Browser.OpenURL(update.info.url))}>Open the release page</button>
+        </p>
+      {/if}
 
       <h3>Tips</h3>
       <ul class="tips">

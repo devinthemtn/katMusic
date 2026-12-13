@@ -22,6 +22,14 @@ export function About(): $CancellablePromise<$models.About> {
 }
 
 /**
+ * CheckForUpdate asks GitHub for the latest release now. When it is newer
+ * than this build, both windows are told through EventUpdate too.
+ */
+export function CheckForUpdate(): $CancellablePromise<$models.UpdateInfo> {
+    return $Call.ByID(1189367588);
+}
+
+/**
  * EnterMini hides the main window and shows the mini bar.
  */
 export function EnterMini(): $CancellablePromise<void> {
@@ -40,6 +48,14 @@ export function ExitMini(): $CancellablePromise<void> {
  */
 export function GetSettings(): $CancellablePromise<$models.Settings> {
     return $Call.ByID(339947583);
+}
+
+/**
+ * LastUpdate returns the result of the last check this session, so a window
+ * opened later can show it.
+ */
+export function LastUpdate(): $CancellablePromise<$models.UpdateInfo> {
+    return $Call.ByID(449264955);
 }
 
 /**
@@ -82,6 +98,13 @@ export function SaveGeometry(): $CancellablePromise<void> {
  */
 export function SetAnimateMini(on: boolean): $CancellablePromise<void> {
     return $Call.ByID(3613596002, on);
+}
+
+/**
+ * SetCheckUpdates turns the daily update check on or off.
+ */
+export function SetCheckUpdates(on: boolean): $CancellablePromise<void> {
+    return $Call.ByID(1527323140, on);
 }
 
 /**

@@ -40,6 +40,8 @@ type Settings struct {
 	MiniOnTop   bool   `json:"miniOnTop"`
 	StartInMini bool   `json:"startInMini"`
 	AnimateMini bool   `json:"animateMini"`
+	// CheckUpdates looks for a newer katMusic on GitHub once a day.
+	CheckUpdates bool `json:"checkUpdates"`
 }
 
 // Mini bar size: short enough to sit on another window's title bar.
@@ -75,6 +77,11 @@ type UIService struct {
 	// switching is set while a morph animation runs; mode changes are
 	// ignored until it ends.
 	switching bool
+
+	// update is the last update check's result; releasesURL is where it
+	// looks (a test server in tests).
+	update      UpdateInfo
+	releasesURL string
 }
 
 // About is what the About box shows.
@@ -380,7 +387,7 @@ func (u *UIService) ShowInFolder(path string) error {
 // GetSettings returns the current preferences.
 func (u *UIService) GetSettings() Settings {
 	c := u.cfg.Get()
-	return Settings{Theme: NormalizeTheme(c.Theme), MiniOnTop: c.MiniOnTop, StartInMini: c.StartInMini, AnimateMini: c.AnimateMini}
+	return Settings{Theme: NormalizeTheme(c.Theme), MiniOnTop: c.MiniOnTop, StartInMini: c.StartInMini, AnimateMini: c.AnimateMini, CheckUpdates: c.CheckUpdates}
 }
 
 // SetTheme switches between "system", "light" and "dark".

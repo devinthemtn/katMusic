@@ -103,6 +103,11 @@ export interface Settings {
     "miniOnTop": boolean;
     "startInMini": boolean;
     "animateMini": boolean;
+
+    /**
+     * CheckUpdates looks for a newer katMusic on GitHub once a day.
+     */
+    "checkUpdates": boolean;
 }
 
 /**
@@ -121,4 +126,22 @@ export interface SleepStatus {
      * seconds of listening left
      */
     "remaining": number;
+}
+
+/**
+ * UpdateInfo is the result of an update check.
+ */
+export interface UpdateInfo {
+    "available": boolean;
+
+    /**
+     * the latest release, e.g. "0.5.0"
+     */
+    "version": string;
+
+    /**
+     * its release page
+     */
+    "url": string;
+    "err"?: string;
 }
