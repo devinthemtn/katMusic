@@ -43,7 +43,8 @@ type Position struct {
 type PlayerService struct {
 	cfg *config.Store
 	q   *queue.Queue
-	p   *player.Player
+	p   player.Engine // out, except in tests
+	out *output       // the local player, or a cast device
 
 	// OnDuration, if set, is told each track's length once mpv knows it.
 	OnDuration func(path string, d float64)
@@ -57,6 +58,8 @@ type PlayerService struct {
 	musicShuffle bool         // music's shuffle/repeat, kept while a book plays
 	musicRepeat  queue.Repeat //
 	sleep        sleepState
+
+	cast castState
 }
 
 // BookController drives playback while an audiobook is the context: next,
@@ -76,10 +79,10 @@ type BookController interface {
 // MpvVersion returns libmpv's version, "" before the player has started.
 // (A function, so it isn't bound to the frontend.)
 func MpvVersion(s *PlayerService) string {
-	if s.p == nil {
+	if s.out == nil {
 		return ""
 	}
-	return s.p.MpvVersion()
+	return s.out.local.MpvVersion()
 }
 
 // AttachBooks hands chapter navigation to b while a book plays, and lets b
@@ -98,7 +101,7 @@ func NewPlayerService(cfg *config.Store) *PlayerService {
 
 // ServiceStartup starts mpv and restores the last session (paused).
 func (s *PlayerService) ServiceStartup(ctx context.Context, _ application.ServiceOptions) error {
-	p, err := player.New(player.Callbacks{
+	cb := player.Callbacks{
 		OnStatus: func(st player.Status) {
 			if !st.Idle && st.Path != "" && st.Duration > 0 {
 				s.errRun.Store(0) // a file opened fine
@@ -126,11 +129,16 @@ func (s *PlayerService) ServiceStartup(ctx context.Context, _ application.Servic
 			emit(EventError, fmt.Sprintf("Cannot play %s: %v", path, err))
 			go s.skipBroken()
 		},
-	})
+	}
+	s.out = &output{}
+	local, err := player.New(s.out.gate(cb))
 	if err != nil {
 		return err
 	}
-	s.p = p
+	s.out.local = local
+	s.cast.cb = cb
+	s.p = s.out
+	p := s.p
 
 	c := s.cfg.Get()
 	p.SetVolume(c.Volume)
@@ -169,10 +177,14 @@ func (s *PlayerService) ServiceShutdown() error {
 	snap := s.q.Snapshot()
 	st := s.p.Status()
 	pos := s.p.Position()
+	casting := s.out != nil && s.out.casting() != nil
 	s.mu.Lock()
 	vol := st.Volume
 	if s.sleep.fadeFrom > 0 { // quitting mid-fade: keep the real volume
 		vol = s.sleep.fadeFrom
+	}
+	if casting { // that's the speaker's volume: keep this computer's
+		vol = s.out.local.Status().Volume
 	}
 	s.endSleepLocked(false) // before mpv closes
 	musicShuffle, musicRepeat := s.musicShuffle, s.musicRepeat
@@ -196,7 +208,10 @@ func (s *PlayerService) ServiceShutdown() error {
 	if err := s.cfg.Save(); err != nil {
 		slog.Error("saving the session", "err", err)
 	}
-	s.p.Close()
+	s.p.Close() // stops casting, too
+	if s.out != nil {
+		s.stopCastServer()
+	}
 	return nil
 }
 

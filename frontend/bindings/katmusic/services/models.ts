@@ -3,6 +3,9 @@
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as cast$0 from "../internal/cast/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as queue$0 from "../internal/queue/models.js";
 
 /**
@@ -27,6 +30,21 @@ export interface BookProgressEvent {
     "filePos": number;
     "position": number;
     "offset": number;
+}
+
+/**
+ * CastState says where playback is going.
+ */
+export interface CastState {
+    /**
+     * Device is the speaker playing, nil when playing locally.
+     */
+    "device": cast$0.Device | null;
+
+    /**
+     * Connecting names a speaker being connected to, "" otherwise.
+     */
+    "connecting": string;
 }
 
 /**

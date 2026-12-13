@@ -104,7 +104,15 @@ Section
 
     !insertmacro wails.associateFiles
     !insertmacro wails.associateCustomProtocols
-    
+
+    ; Casting: speakers fetch the music from katMusic over the LAN, and answer
+    ; its searches. Allow that on private (home) networks only. A per-user
+    ; install has no admin rights for this: Windows asks the first time instead.
+    !if "${WAILS_INSTALL_SCOPE}" != "user"
+    nsExec::Exec 'netsh advfirewall firewall delete rule name="${INFO_PRODUCTNAME}"'
+    nsExec::Exec 'netsh advfirewall firewall add rule name="${INFO_PRODUCTNAME}" dir=in action=allow program="$INSTDIR\${PRODUCT_EXECUTABLE}" profile=private enable=yes'
+    !endif
+
     !insertmacro wails.writeUninstaller
 SectionEnd
 
@@ -120,6 +128,10 @@ Section "uninstall"
 
     !insertmacro wails.unassociateFiles
     !insertmacro wails.unassociateCustomProtocols
+
+    !if "${WAILS_INSTALL_SCOPE}" != "user"
+    nsExec::Exec 'netsh advfirewall firewall delete rule name="${INFO_PRODUCTNAME}"'
+    !endif
 
     !insertmacro wails.deleteUninstaller
 SectionEnd

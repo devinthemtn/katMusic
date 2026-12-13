@@ -12,6 +12,9 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as cast$0 from "../internal/cast/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as queue$0 from "../internal/queue/models.js";
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
@@ -23,6 +26,14 @@ import * as $models from "./models.js";
  */
 export function CancelSleep(): $CancellablePromise<void> {
     return $Call.ByID(2169730786);
+}
+
+/**
+ * CastTo moves playback to the speaker with this id (from ListCastDevices),
+ * keeping the track, position and pause state.
+ */
+export function CastTo(id: string): $CancellablePromise<void> {
+    return $Call.ByID(3117284599, id);
 }
 
 /**
@@ -62,6 +73,13 @@ export function EnqueueTracks(tracks: queue$0.Track[] | null): $CancellablePromi
 }
 
 /**
+ * GetCastState says whether, and where, playback is being cast.
+ */
+export function GetCastState(): $CancellablePromise<$models.CastState> {
+    return $Call.ByID(1093540465);
+}
+
+/**
  * GetNowPlaying returns the current status and track.
  */
 export function GetNowPlaying(): $CancellablePromise<$models.NowPlaying> {
@@ -94,6 +112,14 @@ export function GetSleep(): $CancellablePromise<$models.SleepStatus> {
  */
 export function JumpTo(i: number): $CancellablePromise<void> {
     return $Call.ByID(2725856584, i);
+}
+
+/**
+ * ListCastDevices searches the network for speakers (Google Home / Nest,
+ * speaker groups, Chromecasts) for a few seconds.
+ */
+export function ListCastDevices(): $CancellablePromise<cast$0.Device[] | null> {
+    return $Call.ByID(2477093793);
 }
 
 /**
@@ -226,6 +252,13 @@ export function SleepAtEnd(): $CancellablePromise<void> {
  */
 export function Stop(): $CancellablePromise<void> {
     return $Call.ByID(3091032225);
+}
+
+/**
+ * StopCasting brings playback back to this computer, where it left off.
+ */
+export function StopCasting(): $CancellablePromise<void> {
+    return $Call.ByID(1850889342);
 }
 
 /**

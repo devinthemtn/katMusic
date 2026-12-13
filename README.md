@@ -1,6 +1,6 @@
 # katMusic
 
-A desktop music player for Windows and Linux. It plays MP3, FLAC, OGG/Vorbis, Opus, M4A/AAC, WAV, WMA and more. It can shrink to a **340×32 floating mini bar** that stays above other windows and fits on another window's title bar.
+A desktop music player for Windows and Linux. It plays MP3, FLAC, OGG/Vorbis, Opus, M4A/AAC, WAV, WMA and more. It can shrink to a **340×32 floating mini bar** that stays above other windows and fits on another window's title bar. It can also **cast to Google Cast devices**: Chromecasts, Google Home / Nest speakers and speaker groups.
 
 Built with Go + [Wails v3](https://v3.wails.io) (Svelte + TypeScript UI) and [libmpv](https://mpv.io) for playback.
 
@@ -20,6 +20,7 @@ Built with Go + [Wails v3](https://v3.wails.io) (Svelte + TypeScript UI) and [li
 | Packages: Linux `.deb`, Windows installer with libmpv bundled; GitHub Actions CI and tagged releases | |
 | Audiobooks, kept apart from music in their own folders: a folder of files (CD1/CD2… joined up) or an `.m4b` is a book; chapters from markers in the files (m4b, MP3 ID3 CHAP, mka/ogg) or one per file; the place in every book is saved; per-book speed, −15 s / +30 s, previous/next and media keys move by chapter; "Continue listening", progress, finished | |
 | Sleep timer (music and books): after N minutes or at the end of the chapter/track, fading out | |
+| Google Cast (Chromecast) support: cast to Chromecasts, Google Home / Nest speakers and speaker groups on the LAN (the cast button by the volume); the queue, books, sleep timer and media keys keep working; back to this computer where it left off | |
 | Keyboard shortcuts (Space, ←/→, Ctrl+←/→, Ctrl+↑/↓, M, Ctrl+F, Ctrl+Shift+M) and an About & help box (the `?` button, or `?` / F1) with the version | |
 
 See the design plan in `~/.claude/plans/` for the full roadmap.
@@ -78,9 +79,10 @@ cd /mnt/c && KATMUSIC_SMTC_TEST=1 WSLENV=KATMUSIC_SMTC_TEST "$T/media.test.exe" 
 
 ```
 main.go                 app, the two windows, tray, mini-bar context menu
-services/               APIs bound to the frontend: PlayerService (+ sleep timer), UIService, LibraryService,
+services/               APIs bound to the frontend: PlayerService (+ sleep timer, casting and its file server), UIService, LibraryService,
                         PlaylistService, BookService (audiobooks: hooks into the player for chapters/progress);
                         /art handler, MediaBridge (player → OS media controls), opening files from args
+internal/cast/          Google Cast sender: mDNS discovery, the Cast V2 protocol, an Engine that plays on a speaker
 internal/media/         MPRIS D-Bus server (Linux); SMTC through raw WinRT COM, media-key hotkey fallback (Windows)
 internal/player/        libmpv wrapper (audio only, property events); a silent prober that reads chapters
 internal/queue/         play order, shuffle, repeat
@@ -92,6 +94,21 @@ frontend/src/           Svelte UI: FullView, MiniBar (window loaded at /#/mini)
 frontend/bindings/      generated TS bindings (wails3 generate bindings)
 build/                  icons, .desktop/nfpm (Linux), NSIS installer + version info (Windows)
 scripts/                fetch-libmpv.sh, fetch-release.sh, install.sh, make-icon.sh
+```
+
+## Casting to Chromecasts and Google speakers (Google Cast)
+
+katMusic is a Google Cast sender: it plays on any Cast receiver on your network. The cast button in the now-playing bar lists the Google Cast devices on your network: Google Home / Nest speakers, speaker groups from the Google Home app (to play in several rooms) and Chromecasts. A Cast speaker fetches what it plays, so while casting katMusic serves the queued files over HTTP on your LAN address. It serves only queued files, under random links. The speaker plays MP3, FLAC, Ogg/Vorbis, Opus, M4A/AAC and WAV. WMA, APE, WavPack and AIFF files are skipped, and so is ALAC in `.m4a`, which the speaker refuses. There's a short gap between tracks, because the speaker plays one file at a time.
+
+The computer and the speakers must be on the same network, and the firewall must let the speakers connect in. On Windows, allow katMusic on private networks when Windows asks, the first time you cast. A machine-wide install (`INSTALL_SCOPE=machine`) adds that rule itself. On Linux with `ufw`, allow incoming connections from your LAN. Under WSL2 the speakers can't be found or reach the app unless `networkingMode=mirrored` is set; test casting from Windows or a Linux machine instead.
+
+To test casting against real speakers from WSL, build the cast tests for Windows and run them there (libmpv must sit beside the exe). `KATMUSIC_CAST_TEST=1` lists the devices found. `KATMUSIC_CAST_PLAY="<speaker name>"` plays a 3-second tone on that speaker at its current volume:
+
+```sh
+T=$(wslpath -u "$(cmd.exe /d /c 'echo %TEMP%' 2>/dev/null | tr -d '\r')")
+GOOS=windows CGO_ENABLED=0 go test -c -tags nocgo -o "$T/cast.test.exe" ./internal/cast/
+cp build/windows/libmpv/libmpv-2.dll "$T/"
+cd /mnt/c && KATMUSIC_CAST_TEST=1 WSLENV=KATMUSIC_CAST_TEST "$T/cast.test.exe" -test.run Live -test.v
 ```
 
 ## Mini bar and Linux/Wayland

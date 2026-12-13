@@ -44,7 +44,7 @@
   class:morph-instant={morph.instant}
   ondblclick={() => call(UIService.ExitMini())}
   onwheel={wheel}
-  title={track ? `${label}\n${fmtTime(player.pos)} / ${fmtTime(player.duration)} · vol ${Math.round(player.now.volume)}%` : "Right-click for menu"}
+  title={track ? `${label}${player.cast.device ? `\non ${player.cast.device.name}` : ""}\n${fmtTime(player.pos)} / ${fmtTime(player.duration)} · vol ${Math.round(player.now.volume)}%` : "Right-click for menu"}
 >
   {#if track && !artFailed}
     <img class="art" src={artURL(track.path)} alt="" onerror={() => (artFailed = true)} />
@@ -63,6 +63,9 @@
 
   <div class="controls">
     <Transport size={16} skips={inBook()} />
+    {#if player.cast.device}
+      <span class="casting" title="Playing on {player.cast.device.name}"><Icon name="castOn" size={13} /></span>
+    {/if}
     <button class="icon-btn" title="Full window" onclick={() => call(UIService.ExitMini())}>
       <Icon name="expand" size={15} />
     </button>
@@ -72,6 +75,11 @@
 </div>
 
 <style>
+  .casting {
+    display: grid;
+    place-items: center;
+    color: var(--accent);
+  }
   .mini {
     --wails-draggable: drag;
     --custom-contextmenu: mini;

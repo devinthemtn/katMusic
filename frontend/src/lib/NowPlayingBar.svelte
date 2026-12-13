@@ -9,6 +9,7 @@
   import { playingPosition } from "./books.svelte";
   import { fmtLength, fmtSpeed } from "./bookmath";
   import { sleepMenu, speedMenu } from "./bookMenus";
+  import { castLabel, castMenu } from "./castMenu.svelte";
 
   let artFailed = $state(false);
   const track = $derived(player.now.track);
@@ -101,6 +102,15 @@
   </div>
 
   <div class="vol">
+    <button
+      class="icon-btn cast"
+      class:on={!!player.cast.device}
+      title={castLabel() ? `Playing on ${castLabel()}` : "Play on a speaker"}
+      onclick={castMenu}
+    >
+      <Icon name={player.cast.device ? "castOn" : "cast"} size={17} />
+      {#if castLabel()}<span>{castLabel()}</span>{/if}
+    </button>
     <button
       class="icon-btn sleep"
       class:on={player.sleep.active}
@@ -222,6 +232,19 @@
   }
   .speed-pad {
     min-width: 46px;
+  }
+  .cast {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+  }
+  .cast span {
+    font-size: 11px;
+    max-width: 110px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .sleep {
     display: flex;

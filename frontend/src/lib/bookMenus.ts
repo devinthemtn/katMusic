@@ -30,7 +30,7 @@ export function sleepMenu(e: MouseEvent) {
 }
 
 /** Opens a menu just above (or below) the button rather than at the cursor. */
-function openAt(e: MouseEvent, items: MenuItem[], title: string) {
+export function openAt(e: MouseEvent, items: MenuItem[], title: string) {
   const r = (e.currentTarget as Element).getBoundingClientRect();
   // in the lower half the menu flips up: anchor it to the button's top then
   const y = r.bottom > window.innerHeight / 2 ? r.top : r.bottom;

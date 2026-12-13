@@ -21,29 +21,34 @@ func ArtMiddleware() application.Middleware {
 				next.ServeHTTP(w, r)
 				return
 			}
-			path := r.URL.Query().Get("path")
-			if path == "" || !filepath.IsAbs(path) || !meta.IsAudio(path) {
-				http.NotFound(w, r)
-				return
-			}
-			if t := meta.ReadWithArt(path); t.Picture != nil && len(t.Picture.Data) > 0 {
-				mime := t.Picture.MIMEType
-				if mime == "" || !strings.HasPrefix(mime, "image/") {
-					mime = http.DetectContentType(t.Picture.Data)
-				}
-				w.Header().Set("Content-Type", mime)
-				w.Header().Set("Cache-Control", "max-age=3600")
-				w.Write(t.Picture.Data)
-				return
-			}
-			if p := coverFile(filepath.Dir(path)); p != "" {
-				w.Header().Set("Cache-Control", "max-age=3600")
-				http.ServeFile(w, r, p)
-				return
-			}
-			http.NotFound(w, r)
+			serveArt(w, r, r.URL.Query().Get("path"))
 		})
 	}
+}
+
+// serveArt writes the cover art for the audio file at path: the embedded
+// picture, else a cover image in its folder, else 404.
+func serveArt(w http.ResponseWriter, r *http.Request, path string) {
+	if path == "" || !filepath.IsAbs(path) || !meta.IsAudio(path) {
+		http.NotFound(w, r)
+		return
+	}
+	if t := meta.ReadWithArt(path); t.Picture != nil && len(t.Picture.Data) > 0 {
+		mime := t.Picture.MIMEType
+		if mime == "" || !strings.HasPrefix(mime, "image/") {
+			mime = http.DetectContentType(t.Picture.Data)
+		}
+		w.Header().Set("Content-Type", mime)
+		w.Header().Set("Cache-Control", "max-age=3600")
+		w.Write(t.Picture.Data)
+		return
+	}
+	if p := coverFile(filepath.Dir(path)); p != "" {
+		w.Header().Set("Cache-Control", "max-age=3600")
+		http.ServeFile(w, r, p)
+		return
+	}
+	http.NotFound(w, r)
 }
 
 // coverFile returns a cover image in dir (cover.jpg, folder.png, ...), or "".

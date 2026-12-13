@@ -24,6 +24,11 @@ export const BooksProgress = "books:progress";
 export const BooksScan = "books:scan";
 
 /**
+ * Name of the custom event "cast:state".
+ */
+export const CastState = "cast:state";
+
+/**
  * Name of the custom event "library:changed".
  */
 export const LibraryChanged = "library:changed";
