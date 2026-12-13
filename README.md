@@ -1,10 +1,69 @@
 # katMusic
 
-A desktop music player for Windows and Linux. It plays MP3, FLAC, OGG/Vorbis, Opus, M4A/AAC, WAV, WMA and more. It can shrink to a **340×32 floating mini bar** that stays above other windows and fits on another window's title bar. It has a full **audiobook mode** (below), and it can **cast to Google Cast devices**: Chromecasts, Google Home / Nest speakers and speaker groups.
+**A fast, good-looking music and audiobook player for Windows and Linux.**
 
-Built with Go + [Wails v3](https://v3.wails.io) (Svelte + TypeScript UI) and [libmpv](https://mpv.io) for playback.
+* 🎛️ **A floating mini bar.** One click shrinks katMusic to a 340×32 strip that stays above other windows, small enough to sit on another window's title bar.
+* 📚 **A real audiobook mode.** Chapters, a saved place in every book, per-book speed and a sleep timer, kept apart from your music.
+* 📡 **Google Cast support.** Play on Chromecasts, Google Home / Nest speakers and whole-house speaker groups, and bring playback back to the computer where it left off.
+* 🎵 **Plays nearly everything.** MP3, FLAC, Ogg/Vorbis, Opus, M4A/AAC, ALAC, WAV, AIFF, WMA, APE, WavPack and MKA, through [libmpv](https://mpv.io).
+* 🖥️ **Feels native.** Media keys, the Windows media overlay and lock screen, Linux desktop widgets (MPRIS), a tray icon, and light / dark themes.
 
-## Audiobooks
+Free and open source (MIT).
+
+## Install
+
+Download the latest release from **[GitHub Releases](https://github.com/devinthemtn/katMusic/releases/latest)**.
+
+### Windows 10 / 11
+
+1. Download `katMusic-<version>-windows-x64-setup.exe`.
+2. Run it. It installs for your account into `%LocalAppData%\Programs\katMusic` with no admin prompt, and adds Start menu and desktop shortcuts. libmpv is included.
+
+The installer isn't code-signed yet, so Windows SmartScreen may warn about it: choose **More info → Run anyway**. The first time you cast to a speaker, Windows asks whether katMusic may use the network: allow it on **private networks**.
+
+Uninstall from **Settings → Apps**. Your library and settings are kept.
+
+### Ubuntu / Debian
+
+The `.deb` is for Ubuntu 24.04 or later, and Debian 13 or later.
+
+```sh
+sudo apt install ./katmusic_<version>_amd64.deb
+```
+
+apt pulls in what it needs (libmpv2, GTK 4, WebKitGTK 6). katMusic shows up in your app menu and can open audio files from the file manager. Remove it with `sudo apt remove katmusic`.
+
+### Checking the download
+
+Each release has a `SHA256SUMS.txt`. Check your download against it with `sha256sum -c SHA256SUMS.txt --ignore-missing` on Linux, or `Get-FileHash <file>` in PowerShell.
+
+### Other Linux distributions
+
+Build from source (see [Building from source](#building-from-source)). At run time katMusic needs libmpv: `dnf install mpv-libs` on Fedora, or `pacman -S mpv` on Arch.
+
+### From a clone of this repository
+
+[Task](https://taskfile.dev) installs on whichever OS you run it on:
+
+| Command | What it does |
+|---|---|
+| `task install` | Builds and installs: the `.deb` on Linux (through `sudo apt`), the silent per-user installer on Windows |
+| `task install:release` | Installs the latest published release instead of building, after checking it against `SHA256SUMS.txt` |
+| `task install RELEASE=v0.4.0` | Installs a particular release |
+
+**On WSL, `task install` installs both apps:** the Linux `.deb`, and the Windows app through interop. It closes a running Windows katMusic first. If one half fails the other still installs, and a summary says which worked. It also adds a `katmusic-win` command, which opens the Windows app from the WSL shell: `katmusic-win ~/Music/album` turns Linux paths into Windows paths and sends them to the open window.
+
+## Features
+
+### The mini bar
+
+Click the mini-bar button, or press `Ctrl+Shift+M`, and the window glides down into a 340×32 bar with the cover, the scrolling title, the controls and a thin seek line. It stays on top, so it can sit on another window's title bar or the edge of the screen.
+
+* Scroll on it to change the volume. Double-click to go back to the full window.
+* Right-click for play/pause, next, previous, "always on top" and quit.
+* In Settings you can start in the mini bar, turn off "always on top", or turn off the animation.
+
+### Audiobooks
 
 Audiobooks get their own mode, not just a playlist of long tracks:
 
@@ -16,44 +75,77 @@ Audiobooks get their own mode, not just a playlist of long tracks:
 * **Your shelf.** "Continue listening", progress and time left for each book, and mark finished / not finished.
 * **Works while casting.** Books play on Google Cast speakers too (speed 0.5–2× there), keeping chapters and saved positions.
 
-## Status
+Add audiobook folders under **Settings → Library**, or on the Audiobooks page.
 
-| Done | Next |
+### Casting to Chromecasts and Google speakers (Google Cast)
+
+The cast button next to the volume lists the Google Cast devices on your network: Google Home and Nest speakers, Chromecasts, and the speaker groups you made in the Google Home app (to play in several rooms at once). Pick one and playback moves there, keeping the track, position and pause state.
+
+While casting, everything still controls the speaker: the queue, audiobooks and their chapters, the sleep timer, volume and the media keys. Choose **This computer** to bring playback back where it left off. If the speaker drops off the network, or someone casts something else to it, katMusic pauses on the computer instead.
+
+Things to know:
+
+* The computer and the speakers must be on the same network. A Cast speaker downloads what it plays, so while casting katMusic serves the queued files over HTTP on your LAN address. It serves only queued files, under random links.
+* Speakers play MP3, FLAC, Ogg/Vorbis, Opus, M4A/AAC and WAV. WMA, APE, WavPack and AIFF files are skipped with a message, and so is ALAC in `.m4a`, which speakers refuse.
+* There's a short gap between tracks, because the speaker plays one file at a time.
+* Firewalls: on Windows, allow katMusic on private networks when asked. A machine-wide install (`INSTALL_SCOPE=machine`) adds that rule itself. On Linux with `ufw`, allow incoming connections from your LAN.
+
+### Library and playlists
+
+* Add music folders and they're scanned into a local index (SQLite) and watched for changes.
+* Songs, Artists, Albums and Folders views, with search and sortable columns. Cover art comes from the files or a `cover.jpg` / `folder.jpg`.
+* Right-click tracks and albums: play next, add to a playlist, go to the artist or album, show in folder. Shift- and Ctrl-click select several tracks.
+* A queue with shuffle and repeat (off / all / one). Drag files and folders onto the window to play them, or onto a playlist to add them.
+* Playlists: create, rename, reorder by dragging, save the queue as a playlist. M3U/M3U8 import (drag-and-drop works too) and export.
+* Opening files from the file manager or the command line plays them in the running window.
+
+### Desktop integration
+
+* **Windows:** media keys, and the media overlay, Quick Settings and lock-screen controls with cover art.
+* **Linux:** MPRIS, so desktop media widgets, media keys and `playerctl` control katMusic.
+* A tray icon with a menu. The session (queue, position) and window positions are restored at start.
+* Light, dark or follow-the-system theme.
+
+### Keyboard shortcuts
+
+| Keys | Action |
 |---|---|
-| Playback through libmpv (all formats), seek, volume, mute | |
-| Queue with shuffle and repeat (off / all / one), drag-and-drop files and folders; play next | |
-| Mini bar: always on top, scroll for volume, double-click to expand, right-click menu | |
-| Settings page: light / dark / system theme, mini bar on top, start as the mini bar | |
-| Tray menu, cover art (embedded or `cover.jpg`), session and window positions restored | |
-| Library: folders scanned into SQLite, watched for changes; Songs / Artists / Albums views with search and column sorting; right-click menu on tracks and albums (play next, go to artist/album, show in folder); durations read from file headers (MP3, FLAC, Ogg/Opus, M4A, WAV, WMA) | |
-| Playlists: create, rename, reorder by dragging, save the queue; M3U/M3U8 import (also by drag-and-drop) and export | |
-| Media keys and OS media controls: MPRIS on Linux (desktop widgets, `playerctl`); on Windows the media overlay, Quick Settings and lock screen controls (SMTC, with cover art), falling back to global media-key hotkeys | |
-| Single instance; files opened from the file manager or command line play in the running window | |
-| Packages: Linux `.deb`, Windows installer with libmpv bundled; GitHub Actions CI and tagged releases | |
-| Audiobooks, kept apart from music in their own folders: a folder of files (CD1/CD2… joined up) or an `.m4b` is a book; chapters from markers in the files (m4b, MP3 ID3 CHAP, mka/ogg) or one per file; the place in every book is saved; per-book speed, −15 s / +30 s, previous/next and media keys move by chapter; "Continue listening", progress, finished | |
-| Sleep timer (music and books): after N minutes or at the end of the chapter/track, fading out | |
-| Google Cast (Chromecast) support: cast to Chromecasts, Google Home / Nest speakers and speaker groups on the LAN (the cast button by the volume); the queue, books, sleep timer and media keys keep working; back to this computer where it left off | |
-| Keyboard shortcuts (Space, ←/→, Ctrl+←/→, Ctrl+↑/↓, M, Ctrl+F, Ctrl+Shift+M) and an About & help box (the `?` button, or `?` / F1) with the version | |
+| `Space` | Play / pause |
+| `←` / `→` | Back / forward 5 s (books: 15 s / 30 s) |
+| `Ctrl+←` / `Ctrl+→` | Previous / next track (books: chapter) |
+| `Ctrl+↑` / `Ctrl+↓` | Volume up / down |
+| `M` | Mute |
+| `Ctrl+F` | Search |
+| `Ctrl+Shift+M` | Switch to the mini bar |
+| `Ctrl+A`, `Enter`, `Delete`, `Esc` | In track lists: select all, play, remove (queue and playlists), clear the selection |
+| `?` or `F1` | Help and About |
 
-See the design plan in `~/.claude/plans/` for the full roadmap.
+## Notes for Linux and WSL
 
-## Requirements
+* **Wayland:** compositors (GNOME, KDE) ignore "always on top" requests from apps. When katMusic finds both `WAYLAND_DISPLAY` and `DISPLAY`, it runs under XWayland (`GDK_BACKEND=x11`) so the mini bar can stay on top. To keep native Wayland, set `KATMUSIC_WAYLAND=1`, then pin the bar with your compositor's "Keep above others" window option.
+* **WSL:** folders under `/mnt/c/...` don't report file changes, so use **Rescan** in the Folders view after adding music there. In WSL2's default (NAT) networking, speakers can't be found or reach the app: cast from the Windows app, or set `networkingMode=mirrored`.
+* **Settings** live in `~/.config/katMusic/config.json` on Linux and `%AppData%\katMusic\config.json` on Windows.
 
-* Go 1.26+ (with `GOTOOLCHAIN=auto` an older Go downloads it automatically)
-* Node 20+, and the Wails CLI: `go install github.com/wailsapp/wails/v3/cmd/wails3@latest`
-* **libmpv at run time.** It is loaded dynamically, so builds don't need its headers:
-  * Linux: `sudo apt install libmpv2` (Debian/Ubuntu), `dnf install mpv-libs`, or `pacman -S mpv`
-  * Windows: put `libmpv-2.dll` next to `katmusic.exe`. Get it from the `mpv-dev-x86_64-*.7z` archive at https://github.com/shinchiro/mpv-winbuild-cmake/releases
-* Linux build packages: `sudo apt install libgtk-4-dev libwebkitgtk-6.0-dev`
+## Building from source
 
-## Develop
+katMusic is written in Go with [Wails v3](https://v3.wails.io) (a Svelte + TypeScript UI) and plays through libmpv.
+
+**You need:**
+
+* Go 1.26+ (with `GOTOOLCHAIN=auto`, an older Go downloads it automatically)
+* Node 20+, [Task](https://taskfile.dev), and the Wails CLI: `go install github.com/wailsapp/wails/v3/cmd/wails3@latest`
+* On Linux: `sudo apt install libgtk-4-dev libwebkitgtk-6.0-dev`
+* **libmpv at run time.** It is loaded dynamically, so builds don't need its headers.
+  * Linux: `sudo apt install libmpv2`, `dnf install mpv-libs`, or `pacman -S mpv`
+  * Windows: `libmpv-2.dll` next to `katmusic.exe`. `task windows:fetch:libmpv` downloads the pinned build, or get the `mpv-dev-x86_64-*.7z` archive from [shinchiro's builds](https://github.com/shinchiro/mpv-winbuild-cmake/releases).
+
+**Then:**
 
 ```sh
 wails3 dev          # hot-reload dev mode
 task test           # Go unit tests
 task build          # build for this OS → bin/katmusic
 task build:windows-check   # cross-compile bin/katmusic.exe from Linux/WSL (no cgo needed)
-task install        # build + install for this OS (see below)
 task package:all    # build every package without installing
 task linux:package VERSION=x.y.z     # bin/katmusic.deb
 task windows:package VERSION=x.y.z   # bin/katMusic-amd64-installer.exe (needs makensis and 7z)
@@ -63,40 +155,44 @@ All builds pass the `nocgo` tag (set in `Taskfile.yml`). With it, `go-mpv` loads
 
 The version shown in About comes from the build (`-ldflags "-X main.version=…"`, set from `VERSION` in the Taskfiles; dev builds show `…-dev`).
 
-## Packaging and releases
+### Packaging and releases
 
-* **Linux `.deb`** (Ubuntu 24.04+ / Debian 13+): depends on `libmpv2`, GTK 4 and WebKitGTK 6. It installs `/usr/bin/katmusic` and a menu entry that also opens audio files.
-* **Windows installer** (NSIS): installs per user into `%LocalAppData%\Programs\katMusic` with no admin prompt. Pass `INSTALL_SCOPE=machine` for Program Files. It bundles `libmpv-2.dll`, which `scripts/fetch-libmpv.sh` downloads from a pinned shinchiro release and checks against GitHub's SHA-256. To update it, change the tag in that script. Uninstalling keeps the library and settings.
-* Both can be built on Linux/WSL, because the Windows build needs no cgo: `sudo apt install nsis p7zip-full`.
-* **`task install`** builds and installs for the OS it runs on:
-  * Linux: installs the `.deb` with `sudo apt` (so it asks for your password).
-  * WSL: installs the Linux `.deb` *and* the Windows app. The Windows installer runs silently through interop, and closes a running Windows katMusic first. If one half fails, the other is still installed, and a summary at the end says which worked. It also adds `~/.local/bin/katmusic-win`, which opens the Windows app from the WSL shell: `katmusic-win ~/Music/song.mp3` turns Linux paths into Windows paths and sends them to the open window if there is one.
-  * Windows: runs the installer silently (per user).
-* **Installing a published release instead of building:** `task install RELEASE=v0.1.0`, or `task install:release` for the latest. `scripts/fetch-release.sh` downloads the `.deb` and the Windows installer into `bin/release/<tag>/` and checks them against the release's `SHA256SUMS.txt` before anything is installed.
-* **CI** (`.github/workflows/ci.yml`): every push and PR runs vet (Linux and Windows), the tests and svelte-check, then builds both packages as workflow artifacts. Pushing a `v*` tag (for example `git tag v0.2.0 && git push --tags`) publishes them in a GitHub release, with the version taken from the tag.
-* The icon's source is `build/appicon.svg`. `task icon` renders it to `build/appicon.png` and the About box's 96 px copy (`scripts/make-icon.sh`: headless Edge on WSL, or Chromium; needs Pillow), then regenerates `icon.ico`.
-* License: MIT (`LICENSE`). Bundled third-party software is listed in `THIRD_PARTY_NOTICES.txt`.
+* **Linux `.deb`:** depends on `libmpv2`, GTK 4 and WebKitGTK 6. It installs `/usr/bin/katmusic` and a menu entry that also opens audio files.
+* **Windows installer (NSIS):** per user by default. Pass `INSTALL_SCOPE=machine` for Program Files, plus a firewall rule for casting. It bundles `libmpv-2.dll`, which `scripts/fetch-libmpv.sh` downloads from a pinned shinchiro release and checks against GitHub's SHA-256. To update it, change the tag in that script.
+* Both packages build on Linux/WSL, because the Windows build needs no cgo: `sudo apt install nsis p7zip-full`.
+* **CI** (`.github/workflows/ci.yml`): every push and PR runs vet (Linux and Windows), the tests and svelte-check, then builds both packages as workflow artifacts. Pushing a `v*` tag publishes them in a GitHub release with `SHA256SUMS.txt`, with the version taken from the tag.
+* **Releasing:** bump the `VERSION` default in `Taskfile.yml`, commit and push, wait for CI, then push an annotated tag `vX.Y.Z`.
+* **Icon:** the source is `build/appicon.svg`. `task icon` renders it to `build/appicon.png` and the About box's 96 px copy (`scripts/make-icon.sh`: headless Edge on WSL, or Chromium; needs Pillow), then regenerates `icon.ico`.
 
-## Testing the Windows media controls
+### Testing against real hardware from WSL
 
-`internal/media/smtc_windows_test.go` registers with the real Windows media controls. It reads them back through the session manager the overlay uses, and presses Pause and Next. From WSL:
+Some tests talk to real Windows features or devices and are skipped unless asked for. Build them for Windows and run them there:
 
 ```sh
 T=$(wslpath -u "$(cmd.exe /d /c 'echo %TEMP%' 2>/dev/null | tr -d '\r')")
+
+# Windows media controls: registers, reads them back, presses Pause and Next
 GOOS=windows CGO_ENABLED=0 go test -c -tags nocgo -o "$T/media.test.exe" ./internal/media/
 cd /mnt/c && KATMUSIC_SMTC_TEST=1 WSLENV=KATMUSIC_SMTC_TEST "$T/media.test.exe" -test.run SMTC -test.v
+
+# Google Cast: lists the devices found (libmpv must sit beside the exe)
+GOOS=windows CGO_ENABLED=0 go test -c -tags nocgo -o "$T/cast.test.exe" ./internal/cast/
+cp build/windows/libmpv/libmpv-2.dll "$T/"
+cd /mnt/c && KATMUSIC_CAST_TEST=1 WSLENV=KATMUSIC_CAST_TEST "$T/cast.test.exe" -test.run Live -test.v
 ```
 
-## Layout
+With `KATMUSIC_CAST_PLAY="<speaker name>"` (and `WSLENV=KATMUSIC_CAST_PLAY`) instead, the cast test plays a 3-second tone on that speaker at its current volume.
+
+### Code layout
 
 ```
 main.go                 app, the two windows, tray, mini-bar context menu
-services/               APIs bound to the frontend: PlayerService (+ sleep timer, casting and its file server), UIService, LibraryService,
-                        PlaylistService, BookService (audiobooks: hooks into the player for chapters/progress);
+services/               APIs bound to the frontend: PlayerService (+ sleep timer, casting and its file server), UIService,
+                        LibraryService, PlaylistService, BookService (audiobooks: hooks into the player for chapters/progress);
                         /art handler, MediaBridge (player → OS media controls), opening files from args
 internal/cast/          Google Cast sender: mDNS discovery, the Cast V2 protocol, an Engine that plays on a speaker
 internal/media/         MPRIS D-Bus server (Linux); SMTC through raw WinRT COM, media-key hotkey fallback (Windows)
-internal/player/        libmpv wrapper (audio only, property events); a silent prober that reads chapters
+internal/player/        libmpv wrapper (audio only, property events), the Engine interface; a silent prober that reads chapters
 internal/queue/         play order, shuffle, repeat
 internal/meta/          tag reading, durations from headers, audio file detection, folder expansion
 internal/config/        settings + session JSON in the user config dir
@@ -108,25 +204,6 @@ build/                  icons, .desktop/nfpm (Linux), NSIS installer + version i
 scripts/                fetch-libmpv.sh, fetch-release.sh, install.sh, make-icon.sh
 ```
 
-## Casting to Chromecasts and Google speakers (Google Cast)
+## License
 
-katMusic is a Google Cast sender: it plays on any Cast receiver on your network. The cast button in the now-playing bar lists the Google Cast devices on your network: Google Home / Nest speakers, speaker groups from the Google Home app (to play in several rooms) and Chromecasts. A Cast speaker fetches what it plays, so while casting katMusic serves the queued files over HTTP on your LAN address. It serves only queued files, under random links. The speaker plays MP3, FLAC, Ogg/Vorbis, Opus, M4A/AAC and WAV. WMA, APE, WavPack and AIFF files are skipped, and so is ALAC in `.m4a`, which the speaker refuses. There's a short gap between tracks, because the speaker plays one file at a time.
-
-The computer and the speakers must be on the same network, and the firewall must let the speakers connect in. On Windows, allow katMusic on private networks when Windows asks, the first time you cast. A machine-wide install (`INSTALL_SCOPE=machine`) adds that rule itself. On Linux with `ufw`, allow incoming connections from your LAN. Under WSL2 the speakers can't be found or reach the app unless `networkingMode=mirrored` is set; test casting from Windows or a Linux machine instead.
-
-To test casting against real speakers from WSL, build the cast tests for Windows and run them there (libmpv must sit beside the exe). `KATMUSIC_CAST_TEST=1` lists the devices found. `KATMUSIC_CAST_PLAY="<speaker name>"` plays a 3-second tone on that speaker at its current volume:
-
-```sh
-T=$(wslpath -u "$(cmd.exe /d /c 'echo %TEMP%' 2>/dev/null | tr -d '\r')")
-GOOS=windows CGO_ENABLED=0 go test -c -tags nocgo -o "$T/cast.test.exe" ./internal/cast/
-cp build/windows/libmpv/libmpv-2.dll "$T/"
-cd /mnt/c && KATMUSIC_CAST_TEST=1 WSLENV=KATMUSIC_CAST_TEST "$T/cast.test.exe" -test.run Live -test.v
-```
-
-## Mini bar and Linux/Wayland
-
-Wayland compositors (GNOME, KDE) ignore "always on top" requests from apps. When katMusic finds both `WAYLAND_DISPLAY` and `DISPLAY`, it sets `GDK_BACKEND=x11`, so it runs under XWayland and the mini bar can stay on top. To keep native Wayland, set `KATMUSIC_WAYLAND=1`; you can then pin the bar with your compositor's "Keep above others" window option.
-
-Settings live in `~/.config/katMusic/config.json` on Linux and `%AppData%\katMusic\config.json` on Windows.
-
-On WSL, folders under `/mnt/c/...` don't report file changes. Use **Rescan** in the Folders view after adding music there.
+MIT (see `LICENSE`). Bundled third-party software (libmpv and its dependencies) is listed in `THIRD_PARTY_NOTICES.txt`.
