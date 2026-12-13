@@ -236,7 +236,12 @@ func (b *BookService) Current() int64 {
 // Play resumes a book where it was left off. After a long break it starts
 // a few seconds earlier, to pick up the thread.
 func (b *BookService) Play(id int64) error {
-	if b.Current() == id {
+	// the book that's loaded just resumes, unless it played to the end:
+	// then it starts again from the beginning, below
+	b.mu.Lock()
+	loaded := b.cur != nil && b.cur.id == id && !b.cur.finished
+	b.mu.Unlock()
+	if loaded {
 		return b.ps.Play()
 	}
 	d, err := b.lib.BookByID(id)

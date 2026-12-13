@@ -163,9 +163,20 @@ func (s *PlayerService) CastTo(id string) error {
 	if e := s.out.casting(); e != nil && e.Device().ID == id {
 		return nil
 	}
-	srv, err := s.castServerFor(dev)
+	// A speaker on another network interface needs a server on that
+	// interface. The current one keeps serving the speaker that's playing
+	// until the new one has connected, so a failed switch changes nothing.
+	srv, fresh, err := s.castServerFor(dev)
 	if err != nil {
 		return fmt.Errorf("can't serve music to %s: %w", dev.Name, err)
+	}
+	connected := false
+	if fresh {
+		defer func() {
+			if !connected {
+				srv.close()
+			}
+		}()
 	}
 
 	s.cast.connecting = dev.Name
@@ -193,6 +204,7 @@ func (s *PlayerService) CastTo(id string) error {
 	if err != nil {
 		return err
 	}
+	connected = true
 	engMu.Lock()
 	eng = e
 	engMu.Unlock()
@@ -203,6 +215,12 @@ func (s *PlayerService) CastTo(id string) error {
 		old.Close()
 	} else {
 		s.out.local.Stop()
+	}
+	if fresh {
+		if s.cast.server != nil {
+			s.cast.server.close() // its speaker was just closed
+		}
+		s.cast.server = srv
 	}
 	slog.Info("casting", "device", dev.Name, "model", dev.Model, "addr", dev.Host)
 	e.SetPaused(st.Paused)
@@ -263,25 +281,22 @@ func (s *PlayerService) backToLocal(e *cast.Engine, pause bool) {
 	s.cast.cb.OnStatus(local.Status())
 }
 
-// castServerFor returns a file server the device can reach, starting one on
-// the right network interface if needed.
-func (s *PlayerService) castServerFor(dev cast.Device) (*castServer, error) {
+// castServerFor returns a file server the device can reach. fresh is true
+// when it had to start a new one, on another network interface: the caller
+// then owns it until it becomes s.cast.server (or closes it).
+func (s *PlayerService) castServerFor(dev cast.Device) (srv *castServer, fresh bool, err error) {
 	ip, err := localIPFor(dev.Host)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	if s.cast.server != nil && s.cast.server.ip == ip {
-		return s.cast.server, nil
+		return s.cast.server, false, nil
 	}
-	if s.cast.server != nil {
-		s.cast.server.close()
-	}
-	srv, err := startCastServer(ip)
+	srv, err = startCastServer(ip)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	s.cast.server = srv
-	return srv, nil
+	return srv, true, nil
 }
 
 // castResolver describes a queued file to the speaker.

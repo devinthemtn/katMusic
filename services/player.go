@@ -463,20 +463,31 @@ func (s *PlayerService) SetVolume(v float64) error { return s.p.SetVolume(v) }
 func (s *PlayerService) SetMuted(m bool) error { return s.p.SetMuted(m) }
 
 // SetShuffle turns shuffle on or off (books always play in order).
+// While a book plays (always in order) it sets music's shuffle instead, which
+// comes back when music plays again: "Shuffle" on a playlist then works even
+// when a book was playing.
 func (s *PlayerService) SetShuffle(on bool) {
 	if s.context() != "" {
+		s.mu.Lock()
+		s.musicShuffle = on
+		s.mu.Unlock()
 		return
 	}
 	s.q.SetShuffle(on)
 	s.queueChanged()
 }
 
-// SetRepeat sets the repeat mode: "off", "all" or "one".
+// SetRepeat sets the repeat mode: "off", "all" or "one". While a book plays
+// it sets music's repeat mode instead, like SetShuffle.
 func (s *PlayerService) SetRepeat(mode string) {
+	r := queue.Repeat(mode)
 	if s.context() != "" {
+		s.mu.Lock()
+		s.musicRepeat = r
+		s.mu.Unlock()
 		return
 	}
-	s.q.SetRepeat(queue.Repeat(mode))
+	s.q.SetRepeat(r)
 	s.queueChanged()
 }
 

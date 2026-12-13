@@ -1,10 +1,17 @@
 #!/usr/bin/env bash
 # Downloads libmpv-2.dll (Windows x86_64) from shinchiro/mpv-winbuild-cmake
-# into build/windows/libmpv/, verifying the archive's SHA-256 when GitHub
-# publishes one. Usage: scripts/fetch-libmpv.sh [release-tag]   (default: pinned)
+# into build/windows/libmpv/. Usage: scripts/fetch-libmpv.sh [release-tag]
+#
+# The pinned release is checked against the archive SHA-256 pinned below, so
+# a re-uploaded asset can't slip into the installer. Any other tag must
+# match GitHub's digest for the asset (or LIBMPV_SHA256 when it's set); the
+# script prints the hash, to pin it here when updating.
 set -euo pipefail
 
-TAG="${1:-${LIBMPV_TAG:-20261209}}"
+PINNED_TAG="20261209"
+PINNED_SHA256="d35ca20b1e431ccee2fc2d3ba0da37d7f8734656af4377eec1315ac3f199e69b"
+
+TAG="${1:-${LIBMPV_TAG:-$PINNED_TAG}}"
 REPO="shinchiro/mpv-winbuild-cmake"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$ROOT/build/windows/libmpv"
@@ -37,12 +44,22 @@ trap 'rm -rf "$tmp"' EXIT
 echo "downloading $name"
 curl -fsSL -o "$tmp/$name" "$url"
 
-if [[ "$digest" == sha256:* ]]; then
-  echo "${digest#sha256:}  $tmp/$name" | sha256sum -c --quiet
-  echo "sha256 verified"
-else
-  echo "warning: release publishes no digest; not verified" >&2
+want="${LIBMPV_SHA256:-}"
+if [[ -z "$want" && "$TAG" == "$PINNED_TAG" ]]; then
+  want="$PINNED_SHA256"
+elif [[ -z "$want" && "$digest" == sha256:* ]]; then
+  want="${digest#sha256:}"
 fi
+got="$(sha256sum "$tmp/$name" | cut -d' ' -f1)"
+if [[ -z "$want" ]]; then
+  echo "no SHA-256 to check $name against: set LIBMPV_SHA256=$got after checking it" >&2
+  exit 1
+fi
+if [[ "$got" != "$want" ]]; then
+  echo "SHA-256 mismatch for $name: got $got, want $want" >&2
+  exit 1
+fi
+echo "sha256 verified ($got)"
 
 7z e -y -o"$tmp/x" "$tmp/$name" libmpv-2.dll >/dev/null
 mkdir -p "$OUT"

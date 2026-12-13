@@ -192,3 +192,21 @@ func TestBookFinishes(t *testing.T) {
 		t.Error("still playing after the end")
 	}
 }
+
+// Play on a book that just finished starts it again from the beginning, not
+// at its last file.
+func TestPlayFinishedBookRestarts(t *testing.T) {
+	b, _, ids := bookRig(t)
+	id := ids["Multi"]
+	if err := b.PlayChapter(id, 5); err != nil { // last chapter of the last file
+		t.Fatal(err)
+	}
+	waitFor(t, "the end", func() bool {
+		d, _ := b.Book(id)
+		return d.Progress.Finished
+	})
+	if err := b.Play(id); err != nil {
+		t.Fatal(err)
+	}
+	at(t, b, 0, 0)
+}

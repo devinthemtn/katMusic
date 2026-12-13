@@ -39,8 +39,9 @@
   }
   function shuffle() {
     if (!items.length) return;
-    call(PlayerService.SetShuffle(true));
-    play(Math.floor(Math.random() * items.length));
+    // shuffle first, so the queue is shuffled when it's set
+    const start = Math.floor(Math.random() * items.length);
+    PlayerService.SetShuffle(true).then(() => play(start), showError);
   }
   function move(from: number, to: number) {
     // move locally first so the row doesn't jump back while Go catches up

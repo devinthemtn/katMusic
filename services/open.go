@@ -10,6 +10,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"katmusic/internal/playlist"
 )
 
 // PathsFromArgs turns command-line arguments (without the program name) into
@@ -46,33 +48,51 @@ func PathsFromArgs(args []string, wd string) []string {
 }
 
 // OpenPaths handles files opened from outside the app (command line, file
-// manager, "Open with"): music replaces the queue and plays; playlist files
-// are imported, and played when nothing else was opened.
-func OpenPaths(paths []string, player *PlayerService, playlists *PlaylistService) {
+// manager, "Open with"): they replace the queue and play. A playlist file
+// plays its tracks, in its order, without being imported, so opening the
+// same .m3u again doesn't add another copy to the sidebar. (Dropping one on
+// the window, or Import, adds it.)
+func OpenPaths(paths []string, player *PlayerService) {
 	var music []string
-	var imported []int64
 	for _, p := range paths {
-		if IsPlaylistFile(p) {
-			id, err := playlists.ImportFile(p)
-			if err != nil {
-				slog.Warn("import opened playlist", "path", p, "err", err)
-				continue
-			}
-			imported = append(imported, id)
-		} else {
+		if !IsPlaylistFile(p) {
 			music = append(music, p)
+			continue
 		}
+		tracks, err := playlistTracks(p)
+		if err != nil {
+			slog.Warn("open playlist", "path", p, "err", err)
+			continue
+		}
+		music = append(music, tracks...)
 	}
-	var err error
-	switch {
-	case len(music) > 0:
-		err = player.PlayPaths(music, 0)
-	case len(imported) > 0:
-		err = playlists.Play(imported[0], 0)
+	if len(music) == 0 {
+		return
 	}
-	if err != nil {
+	if err := player.PlayPaths(music, 0); err != nil {
 		slog.Warn("open files", "err", err)
 	}
+}
+
+// playlistTracks returns the local files a playlist lists, in order.
+// Remote entries are left out: the player plays files.
+func playlistTracks(path string) ([]string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	entries, err := playlist.Read(f, filepath.Dir(path))
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, e := range entries {
+		if !e.Remote {
+			out = append(out, e.Path)
+		}
+	}
+	return out, nil
 }
 
 // OpenBatcher gathers paths opened in quick succession and hands them on as

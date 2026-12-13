@@ -30,8 +30,11 @@ const (
 type Snapshot struct {
 	Tracks  []Track `json:"tracks"`
 	Current int     `json:"current"` // index into Tracks, -1 if none
-	Shuffle bool    `json:"shuffle"`
-	Repeat  Repeat  `json:"repeat"`
+	// HasNext is true when another track follows in play order (which,
+	// shuffled, isn't Tracks order), not counting a wrap with repeat.
+	HasNext bool   `json:"hasNext"`
+	Shuffle bool   `json:"shuffle"`
+	Repeat  Repeat `json:"repeat"`
 }
 
 // Queue is safe for concurrent use.
@@ -315,6 +318,7 @@ func (q *Queue) Snapshot() Snapshot {
 	return Snapshot{
 		Tracks:  append([]Track{}, q.tracks...),
 		Current: cur,
+		HasNext: q.pos >= 0 && q.pos+1 < len(q.order),
 		Shuffle: q.shuffle,
 		Repeat:  q.repeat,
 	}

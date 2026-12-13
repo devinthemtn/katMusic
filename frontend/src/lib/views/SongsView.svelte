@@ -7,7 +7,7 @@
   import ViewHeader from "../ViewHeader.svelte";
   import { enqueue, go, lib, playFrom, toQueue } from "../library.svelte";
   import { pickPlaylist } from "../playlists.svelte";
-  import { call } from "../player.svelte";
+  import { showError } from "../player.svelte";
 
   let raw = $state<Track[]>([]);
   // displayed (and played) order: the column sort, if any
@@ -34,8 +34,9 @@
 
   function shuffleAll() {
     if (!tracks.length) return;
-    call(PlayerService.SetShuffle(true));
-    playFrom(tracks, Math.floor(Math.random() * tracks.length));
+    // shuffle first, so the queue is shuffled when it's set
+    const start = Math.floor(Math.random() * tracks.length);
+    PlayerService.SetShuffle(true).then(() => playFrom(tracks, start), showError);
   }
 </script>
 

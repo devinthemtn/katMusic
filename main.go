@@ -47,7 +47,7 @@ func main() {
 	mediaBridge := services.NewMediaBridge(playerSvc, uiSvc, cacheDir())
 	// Explorer launches katMusic once per selected file: open them together.
 	opener := services.NewOpenBatcher(400*time.Millisecond, func(paths []string) {
-		services.OpenPaths(paths, playerSvc, playlistSvc)
+		services.OpenPaths(paths, playerSvc)
 	})
 
 	app := application.New(application.Options{
@@ -166,8 +166,10 @@ func main() {
 	app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
 		go mediaBridge.Start()
 		wd, _ := os.Getwd()
+		// through the batcher too: with several files opened from Explorer,
+		// the others arrive as second launches within a moment
 		if paths := services.PathsFromArgs(os.Args[1:], wd); len(paths) > 0 {
-			go services.OpenPaths(paths, playerSvc, playlistSvc)
+			opener.Add(paths)
 		}
 	})
 

@@ -57,3 +57,21 @@ func TestBookQueueCantBeEdited(t *testing.T) {
 		t.Errorf("queue has %d files, want 2", n)
 	}
 }
+
+// Shuffle and repeat chosen while a book plays apply to music: they're what
+// comes back when music plays again.
+func TestShuffleDuringBookAppliesToMusic(t *testing.T) {
+	b, ps, ids := bookRig(t)
+	if err := b.PlayChapter(ids["Multi"], 0); err != nil {
+		t.Fatal(err)
+	}
+	ps.SetShuffle(true)
+	ps.SetRepeat("all")
+	if s := ps.q.Snapshot(); s.Shuffle || s.Repeat != queue.RepeatOff {
+		t.Fatalf("the book's queue changed: shuffle %v repeat %q", s.Shuffle, s.Repeat)
+	}
+	ps.leaveBook()
+	if s := ps.q.Snapshot(); !s.Shuffle || s.Repeat != queue.RepeatAll {
+		t.Errorf("after the book: shuffle %v repeat %q; want true and all", s.Shuffle, s.Repeat)
+	}
+}

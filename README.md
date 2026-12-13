@@ -111,7 +111,7 @@ Things to know:
 * Right-click tracks and albums: play next, add to a playlist, go to the artist or album, show in folder. Shift- and Ctrl-click select several tracks.
 * A queue with shuffle and repeat (off / all / one). Drag files and folders onto the window to play them, or onto a playlist to add them.
 * Playlists: create, rename, reorder by dragging, save the queue as a playlist. M3U/M3U8 import (drag-and-drop works too) and export.
-* Opening files from the file manager or the command line plays them in the running window.
+* Opening files from the file manager or the command line plays them in the running window. An opened M3U plays without being added to your playlists; drag it onto the window, or use Import, to keep it.
 
 ### Desktop integration
 
@@ -176,7 +176,7 @@ The version shown in About comes from the build (`-ldflags "-X main.version=…"
 ### Packaging and releases
 
 * **Linux `.deb`:** depends on `libmpv2`, GTK 4 and WebKitGTK 6. It installs `/usr/bin/katmusic` and a menu entry that also opens audio files.
-* **Windows installer (NSIS):** per user by default. Pass `INSTALL_SCOPE=machine` for Program Files, plus a firewall rule for casting. It bundles `libmpv-2.dll`, which `scripts/fetch-libmpv.sh` downloads from a pinned shinchiro release and checks against GitHub's SHA-256. To update it, change the tag in that script.
+* **Windows installer (NSIS):** per user by default. Pass `INSTALL_SCOPE=machine` for Program Files, plus a firewall rule for casting. It bundles `libmpv-2.dll`, which `scripts/fetch-libmpv.sh` downloads from a pinned shinchiro release and checks against a pinned SHA-256. To update it, run the script with the new tag (it checks GitHub's digest and prints the hash), then pin that tag and hash in the script.
 * Both packages build on Linux/WSL, because the Windows build needs no cgo: `sudo apt install nsis p7zip-full`.
 * **CI** (`.github/workflows/ci.yml`): every push and PR runs vet (Linux and Windows), the tests and svelte-check, then builds both packages as workflow artifacts. Pushing a `v*` tag publishes them in a GitHub release with `SHA256SUMS.txt`, with the version taken from the tag.
 * **Releasing:** bump the `VERSION` default in `Taskfile.yml`, commit and push, wait for CI, then push an annotated tag `vX.Y.Z`.

@@ -75,3 +75,20 @@ func TestOpenBatcher(t *testing.T) {
 	case <-time.After(60 * time.Millisecond):
 	}
 }
+
+func TestPlaylistTracks(t *testing.T) {
+	dir := t.TempDir()
+	m3u := filepath.Join(dir, "road.m3u8")
+	body := "#EXTM3U\n#EXTINF:10,A - One\nsub/one.mp3\nhttp://radio.example/stream\n" + filepath.Join(dir, "two.flac") + "\n"
+	if err := os.WriteFile(m3u, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got, err := playlistTracks(m3u)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{filepath.Join(dir, "sub", "one.mp3"), filepath.Join(dir, "two.flac")}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+}

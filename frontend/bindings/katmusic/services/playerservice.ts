@@ -212,7 +212,8 @@ export function SetMuted(m: boolean): $CancellablePromise<void> {
 }
 
 /**
- * SetRepeat sets the repeat mode: "off", "all" or "one".
+ * SetRepeat sets the repeat mode: "off", "all" or "one". While a book plays
+ * it sets music's repeat mode instead, like SetShuffle.
  */
 export function SetRepeat(mode: string): $CancellablePromise<void> {
     return $Call.ByID(2941312192, mode);
@@ -220,6 +221,9 @@ export function SetRepeat(mode: string): $CancellablePromise<void> {
 
 /**
  * SetShuffle turns shuffle on or off (books always play in order).
+ * While a book plays (always in order) it sets music's shuffle instead, which
+ * comes back when music plays again: "Shuffle" on a playlist then works even
+ * when a book was playing.
  */
 export function SetShuffle(on: boolean): $CancellablePromise<void> {
     return $Call.ByID(1645020296, on);

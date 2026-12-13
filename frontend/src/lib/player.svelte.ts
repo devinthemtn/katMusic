@@ -9,7 +9,7 @@ export const player = $state({
   now: { path: "", paused: true, idle: true, duration: 0, volume: 80, muted: false, speed: 1, track: null, context: "" } as NowPlaying,
   pos: 0,
   duration: 0,
-  queue: { tracks: [], current: -1, shuffle: false, repeat: "off" } as Snapshot,
+  queue: { tracks: [], current: -1, hasNext: false, shuffle: false, repeat: "off" } as Snapshot,
   error: "",
   notice: "",
   sleep: { active: false, atEnd: false, remaining: 0 } as SleepStatus,

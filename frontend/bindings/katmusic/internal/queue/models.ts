@@ -25,6 +25,12 @@ export interface Snapshot {
      * index into Tracks, -1 if none
      */
     "current": number;
+
+    /**
+     * HasNext is true when another track follows in play order (which,
+     * shuffled, isn't Tracks order), not counting a wrap with repeat.
+     */
+    "hasNext": boolean;
     "shuffle": boolean;
     "repeat": Repeat;
 }

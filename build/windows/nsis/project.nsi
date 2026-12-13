@@ -36,9 +36,13 @@ Unicode true
 !include "wails_tools.nsh"
 !include "katmusic_assoc.nsh"
 
-# The version information for this two must consist of 4 parts
-VIProductVersion "${INFO_PRODUCTVERSION}.0"
-VIFileVersion    "${INFO_PRODUCTVERSION}.0"
+# These two must be four numbers, so a pre-release ("1.2.0-rc1") uses its
+# numeric part, passed as KATMUSIC_NUMVERSION; the text fields keep it whole.
+!ifndef KATMUSIC_NUMVERSION
+    !define KATMUSIC_NUMVERSION "${INFO_PRODUCTVERSION}"
+!endif
+VIProductVersion "${KATMUSIC_NUMVERSION}.0"
+VIFileVersion    "${KATMUSIC_NUMVERSION}.0"
 
 VIAddVersionKey "CompanyName"     "${INFO_COMPANYNAME}"
 VIAddVersionKey "FileDescription" "${INFO_PRODUCTNAME} Installer"

@@ -240,3 +240,22 @@ func TestCurrentIndexAndLen(t *testing.T) {
 		t.Errorf("Len %d", q.Len())
 	}
 }
+
+// HasNext follows play order: shuffled, the last track in the list can be
+// early in the order, and the first can be last.
+func TestHasNextShuffled(t *testing.T) {
+	q := newSeeded(7)
+	q.Set(tracks(5), 4) // the list's last track
+	q.SetShuffle(true)  // ...goes first in play order
+	if s := q.Snapshot(); s.Current != 4 || !s.HasNext {
+		t.Fatalf("current %d, hasNext %v; want 4 and true", s.Current, s.HasNext)
+	}
+	for {
+		if _, ok := q.Next(false); !ok {
+			break
+		}
+	}
+	if q.Snapshot().HasNext {
+		t.Error("hasNext at the end of the play order")
+	}
+}

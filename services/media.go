@@ -33,6 +33,8 @@ type MediaBridge struct {
 	lastAt  time.Time
 	artFor  string // path whose art is in artPath
 	artPath string
+	// artLoading is the path whose art is being looked up in the background
+	artLoading string
 }
 
 // NewMediaBridge creates the bridge and subscribes it to the player. Call
@@ -167,29 +169,44 @@ func (b *MediaBridge) publish() {
 		}
 	}
 	n := len(q.Tracks)
-	st.CanNext = n > 0 && (q.Current < n-1 || q.Repeat != queue.RepeatOff)
+	st.CanNext = n > 0 && (q.HasNext || q.Repeat != queue.RepeatOff)
 	st.CanPrev = n > 0
 	ctl.Update(st)
 }
 
 // art returns an image file for path's cover: a cover.jpg next to it, or the
-// embedded picture written to the cache. "" if there is none.
+// embedded picture written to the cache; "" if there is none. It never
+// blocks: publish runs on the player's event goroutine, and reading tags from
+// a slow or sleeping drive can take seconds. So the first call for a track
+// returns "" and looks the art up in the background, then publishes again.
 func (b *MediaBridge) art(path string) string {
 	b.mu.Lock()
+	defer b.mu.Unlock()
 	if b.artFor == path {
-		defer b.mu.Unlock()
 		return b.artPath
 	}
-	b.mu.Unlock()
+	if b.artLoading != path {
+		b.artLoading = path
+		go b.loadArt(path)
+	}
+	return ""
+}
 
+func (b *MediaBridge) loadArt(path string) {
 	result := coverFile(filepath.Dir(path))
 	if result == "" {
 		result = b.cacheEmbeddedArt(path)
 	}
 	b.mu.Lock()
-	b.artFor, b.artPath = path, result
+	current := b.artLoading == path
+	if current {
+		b.artFor, b.artPath, b.artLoading = path, result, ""
+	}
 	b.mu.Unlock()
-	return result
+	// a newer track may have started meanwhile; its own lookup publishes
+	if current && result != "" {
+		b.publish()
+	}
 }
 
 func (b *MediaBridge) cacheEmbeddedArt(path string) string {
