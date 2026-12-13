@@ -1,8 +1,20 @@
 # katMusic
 
-A desktop music player for Windows and Linux. It plays MP3, FLAC, OGG/Vorbis, Opus, M4A/AAC, WAV, WMA and more. It can shrink to a **340×32 floating mini bar** that stays above other windows and fits on another window's title bar. It can also **cast to Google Cast devices**: Chromecasts, Google Home / Nest speakers and speaker groups.
+A desktop music player for Windows and Linux. It plays MP3, FLAC, OGG/Vorbis, Opus, M4A/AAC, WAV, WMA and more. It can shrink to a **340×32 floating mini bar** that stays above other windows and fits on another window's title bar. It has a full **audiobook mode** (below), and it can **cast to Google Cast devices**: Chromecasts, Google Home / Nest speakers and speaker groups.
 
 Built with Go + [Wails v3](https://v3.wails.io) (Svelte + TypeScript UI) and [libmpv](https://mpv.io) for playback.
+
+## Audiobooks
+
+Audiobooks get their own mode, not just a playlist of long tracks:
+
+* **Kept apart from music.** Books come from their own folders and never mix into the music library. A book always plays in order, and music's shuffle and repeat settings come back when music plays again.
+* **A book is a book, however it's stored.** It can be a single `.m4b`, or a folder of files. Multi-disc rips (CD1, CD2…) are joined into one book.
+* **Real chapters.** Chapter markers are read from the files (m4b, MP3 ID3 `CHAP`, mka/ogg). Without markers, each file is a chapter. Previous / next and the media keys move by chapter, and the seek bar shows the current chapter.
+* **Your place is never lost.** The position in every book is saved as you listen, so you can switch between books, or to music and back, and resume where you were.
+* **Listening controls.** Each book has its own playback speed, with natural pitch. Skip buttons go back 15 s and forward 30 s. The sleep timer can stop after N minutes or at the end of the chapter, and fades out.
+* **Your shelf.** "Continue listening", progress and time left for each book, and mark finished / not finished.
+* **Works while casting.** Books play on Google Cast speakers too (speed 0.5–2× there), keeping chapters and saved positions.
 
 ## Status
 
