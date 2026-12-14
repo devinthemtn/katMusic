@@ -7,69 +7,142 @@ import (
 	"strings"
 )
 
-// VariousArtists is the artist shown for a compilation: an album whose
-// tracks are by several artists and carry no album artist tag.
+// VariousArtists is the artist shown for an album whose tracks are by
+// several artists, none of them on most of it, and share no album artist.
 const VariousArtists = "Various Artists"
 
 // albumGroup is one album as listed: its display artist and its tracks.
 type albumGroup struct {
 	title, artist string
 	tracks        []albumRow
+	// byPath: the tracks come from several albums' tags, so their track
+	// numbers clash; list them by file name, as the folder shows them
+	byPath bool
 }
 
 type albumRow struct {
 	id                               int64
 	album, albumArtist, artist, path string
+	root                             string // the library folder it's in
 	year                             int
 	duration                         float64
 }
 
-// groupAlbums sorts tracks into albums the way people expect them:
-//   - with an album artist tag, by album and album artist;
-//   - otherwise, the tracks of an album found in one folder (CD1, CD2…
-//     subfolders count as one) that are by several artists make one
-//     compilation, shown as VariousArtists;
-//   - otherwise by album and track artist, across folders, as before.
+// groupAlbums sorts tracks into albums the way the library's folders lay
+// them out:
+//   - each folder of tracks is one album (CD1, CD2… subfolders count as
+//     part of their parent), named by the album tag when all its tracks
+//     share one and by the folder otherwise, and by the album artist all
+//     its tracks share, else the artist of most of it, else VariousArtists;
+//   - tracks loose in a library folder itself group by album tag and album
+//     artist (or artist).
 //
-// Album and artist names compare case-insensitively.
+// Albums of the same title and artist are one, wherever they are: views
+// and AlbumTracks know an album only by those. Names compare
+// case-insensitively.
 func groupAlbums(rows []albumRow) []*albumGroup {
-	type dirKey struct{ album, dir string }
-	// which artists each untagged album has in each folder
-	dirArtists := map[dirKey]map[string]bool{}
+	type folder struct {
+		dir    string
+		tracks []albumRow
+	}
+	folders := map[string]*folder{}
+	var folderOrder []*folder
+	var loose []albumRow
 	for _, r := range rows {
-		if r.albumArtist != "" || r.album == "" {
+		dir := albumDir(r.path)
+		if r.root == "" || samePath(dir, r.root) {
+			loose = append(loose, r)
 			continue
 		}
-		k := dirKey{strings.ToLower(r.album), albumDir(r.path)}
-		if dirArtists[k] == nil {
-			dirArtists[k] = map[string]bool{}
+		k := strings.ToLower(filepath.Clean(dir))
+		f := folders[k]
+		if f == nil {
+			f = &folder{dir: dir}
+			folders[k] = f
+			folderOrder = append(folderOrder, f)
 		}
-		dirArtists[k][strings.ToLower(r.artist)] = true
+		f.tracks = append(f.tracks, r)
 	}
 
 	groups := map[string]*albumGroup{}
 	var order []*albumGroup
-	for _, r := range rows {
-		artist, key := r.artist, ""
-		switch {
-		case r.albumArtist != "":
-			artist = r.albumArtist
-			key = "a\x00" + strings.ToLower(r.album) + "\x00" + strings.ToLower(artist)
-		case r.album != "" && len(dirArtists[dirKey{strings.ToLower(r.album), albumDir(r.path)}]) > 1:
-			artist = VariousArtists
-			key = "c\x00" + strings.ToLower(r.album) + "\x00" + albumDir(r.path)
-		default:
-			key = "a\x00" + strings.ToLower(r.album) + "\x00" + strings.ToLower(artist)
-		}
+	add := func(title, artist string, byPath bool, tracks ...albumRow) {
+		key := strings.ToLower(title) + "\x00" + strings.ToLower(artist)
 		g := groups[key]
 		if g == nil {
-			g = &albumGroup{title: r.album, artist: artist}
+			g = &albumGroup{title: title, artist: artist}
 			groups[key] = g
 			order = append(order, g)
 		}
-		g.tracks = append(g.tracks, r)
+		g.tracks = append(g.tracks, tracks...)
+		g.byPath = g.byPath || byPath
+	}
+	for _, f := range folderOrder {
+		title, mixed := folderTitle(f.dir, f.tracks)
+		add(title, folderArtist(f.tracks), mixed, f.tracks...)
+	}
+	for _, r := range loose {
+		artist := r.albumArtist
+		if artist == "" {
+			artist = r.artist
+		}
+		add(r.album, artist, false, r)
 	}
 	return order
+}
+
+// folderTitle is the album tag every track has, or the folder's name (and
+// mixed true).
+func folderTitle(dir string, tracks []albumRow) (title string, mixed bool) {
+	if t := tracks[0].album; t != "" {
+		same := true
+		for _, r := range tracks[1:] {
+			if !strings.EqualFold(r.album, t) {
+				same = false
+				break
+			}
+		}
+		if same {
+			return t, false
+		}
+	}
+	return filepath.Base(dir), true
+}
+
+// folderArtist is the album artist every track has, else the artist of
+// more than half the tracks, else VariousArtists.
+func folderArtist(tracks []albumRow) string {
+	if a := tracks[0].albumArtist; a != "" {
+		same := true
+		for _, r := range tracks[1:] {
+			if !strings.EqualFold(r.albumArtist, a) {
+				same = false
+				break
+			}
+		}
+		if same {
+			return a
+		}
+	}
+	count := map[string]int{}
+	name := map[string]string{}
+	for _, r := range tracks {
+		k := strings.ToLower(r.artist)
+		count[k]++
+		if _, ok := name[k]; !ok {
+			name[k] = r.artist
+		}
+	}
+	for k, n := range count {
+		if k != "" && n*2 > len(tracks) {
+			return name[k]
+		}
+	}
+	return VariousArtists
+}
+
+func samePath(a, b string) bool {
+	return strings.EqualFold(filepath.Clean(a), filepath.Clean(b))
 }
 
 // albumDir is the folder an album lives in: a track's folder, or its parent
@@ -105,21 +178,10 @@ func (g *albumGroup) has(artist string) bool {
 	return strings.EqualFold(g.artist, artist)
 }
 
-// albumGroups groups the tracks whose album is one of albums (all tracks
-// when albums is nil).
-func (l *Library) albumGroups(ctx context.Context, albums []string) ([]*albumGroup, error) {
-	q := "SELECT id, album, album_artist, artist, path, year, duration FROM tracks"
-	var args []any
-	if albums != nil {
-		if len(albums) == 0 {
-			return nil, nil
-		}
-		q += " WHERE album COLLATE NOCASE IN (" + strings.Repeat("?,", len(albums)-1) + "?)"
-		for _, a := range albums {
-			args = append(args, a)
-		}
-	}
-	rows, err := l.db.QueryContext(ctx, q+" ORDER BY path", args...)
+// albumGroups groups all tracks into albums.
+func (l *Library) albumGroups(ctx context.Context) ([]*albumGroup, error) {
+	rows, err := l.db.QueryContext(ctx, `SELECT t.id, t.album, t.album_artist, t.artist, t.path, f.path, t.year, t.duration
+		FROM tracks t JOIN folders f ON f.id = t.folder_id ORDER BY t.path`)
 	if err != nil {
 		return nil, err
 	}
@@ -127,7 +189,7 @@ func (l *Library) albumGroups(ctx context.Context, albums []string) ([]*albumGro
 	var all []albumRow
 	for rows.Next() {
 		var r albumRow
-		if err := rows.Scan(&r.id, &r.album, &r.albumArtist, &r.artist, &r.path, &r.year, &r.duration); err != nil {
+		if err := rows.Scan(&r.id, &r.album, &r.albumArtist, &r.artist, &r.path, &r.root, &r.year, &r.duration); err != nil {
 			return nil, err
 		}
 		all = append(all, r)
@@ -142,29 +204,7 @@ func (l *Library) albumGroups(ctx context.Context, albums []string) ([]*albumGro
 // compilation they appear on included), by artist then album, or by year
 // when filtered to one artist. Albumless tracks come last.
 func (l *Library) Albums(ctx context.Context, artist string) ([]Album, error) {
-	var names []string
-	if artist != "" {
-		// only the albums this artist is on, but each whole, so a
-		// compilation still counts every artist's tracks
-		rows, err := l.db.QueryContext(ctx, "SELECT DISTINCT album FROM tracks WHERE "+artistExpr+" = ? COLLATE NOCASE OR artist = ? COLLATE NOCASE", artist, artist)
-		if err != nil {
-			return nil, err
-		}
-		names = []string{}
-		for rows.Next() {
-			var n string
-			if err := rows.Scan(&n); err != nil {
-				rows.Close()
-				return nil, err
-			}
-			names = append(names, n)
-		}
-		rows.Close()
-		if err := rows.Err(); err != nil {
-			return nil, err
-		}
-	}
-	groups, err := l.albumGroups(ctx, names)
+	groups, err := l.albumGroups(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -191,16 +231,21 @@ func (l *Library) Albums(ctx context.Context, artist string) ([]Album, error) {
 	return out, nil
 }
 
-// AlbumTracks returns an album's tracks in disc/track order. artist is the
-// album's artist as Albums lists it (VariousArtists for a compilation).
+// AlbumTracks returns an album's tracks in disc/track order. artist and
+// album are as Albums lists them (VariousArtists for a compilation, a
+// folder's name for a folder of mixed album tags).
 func (l *Library) AlbumTracks(ctx context.Context, artist, album string) ([]Track, error) {
-	groups, err := l.albumGroups(ctx, []string{album})
+	groups, err := l.albumGroups(ctx)
 	if err != nil {
 		return nil, err
 	}
 	var ids []any
+	order := "disc_no, track_no, path"
 	for _, g := range groups {
-		if strings.EqualFold(g.artist, artist) {
+		if strings.EqualFold(g.artist, artist) && strings.EqualFold(g.title, album) {
+			if g.byPath {
+				order = "path"
+			}
 			for _, t := range g.tracks {
 				ids = append(ids, t.id)
 			}
@@ -209,5 +254,5 @@ func (l *Library) AlbumTracks(ctx context.Context, artist, album string) ([]Trac
 	if len(ids) == 0 {
 		return []Track{}, nil
 	}
-	return l.queryTracks(ctx, "SELECT "+trackCols+" FROM tracks WHERE id IN ("+strings.Repeat("?,", len(ids)-1)+"?) ORDER BY disc_no, track_no, path", ids...)
+	return l.queryTracks(ctx, "SELECT "+trackCols+" FROM tracks WHERE id IN ("+strings.Repeat("?,", len(ids)-1)+"?) ORDER BY "+order, ids...)
 }

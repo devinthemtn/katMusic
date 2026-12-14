@@ -45,7 +45,7 @@
 <div class="split">
   {#if albums.length > 1}
     <div class="strip">
-      {#each albums as album (album.title)}
+      {#each albums as album (album.artist + "\u0000" + album.title)}
         <div class="cell"><AlbumCard {album} /></div>
       {/each}
     </div>

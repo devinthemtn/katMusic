@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -295,6 +296,12 @@ func TestCompilationsAreOneAlbum(t *testing.T) {
 	tagged = song("T2", "Other Guest", "Duets", "2")
 	tagged["TPE2"] = "Star"
 	writeMP3(t, filepath.Join(music, "Duets", "2.mp3"), tagged)
+	// a second compilation of the same name, in another folder, joins it:
+	// two "Various Artists / Party Mix" cards would share a key
+	writeMP3(t, filepath.Join(music, "Party Mix", "1.mp3"), song("P1", "Blondie", "Party Mix", "1"))
+	writeMP3(t, filepath.Join(music, "Party Mix", "2.mp3"), song("P2", "Devo", "Party Mix", "2"))
+	writeMP3(t, filepath.Join(music, "More", "Party Mix", "1.mp3"), song("P3", "Blur", "Party Mix", "1"))
+	writeMP3(t, filepath.Join(music, "More", "Party Mix", "2.mp3"), song("P4", "Oasis", "Party Mix", "2"))
 	l := newLib(t)
 	l.AddFolder(music)
 	l.Scan(ctx, nil)
@@ -312,8 +319,9 @@ func TestCompilationsAreOneAlbum(t *testing.T) {
 		"Queen / Greatest Hits":                 2,
 		"Star / Duets":                          2,
 		VariousArtists + " / Classic Rock Hits": 3,
+		VariousArtists + " / Party Mix":         4,
 	}
-	if len(got) != len(want) {
+	if len(albums) != len(want) {
 		t.Fatalf("albums %v, want %v", got, want)
 	}
 	for k, n := range want {
@@ -334,5 +342,61 @@ func TestCompilationsAreOneAlbum(t *testing.T) {
 	}
 	if a, _ := l.Albums(ctx, "star"); len(a) != 1 || a[0].Title != "Duets" {
 		t.Errorf("albums by Star: %+v", a)
+	}
+}
+
+// A folder is one album: songs ripped from many albums into one folder are
+// one album named after the folder, listed by file name; a "feat." track
+// doesn't make an artist's album Various Artists; songs loose in the
+// library folder itself still group by tag.
+func TestFoldersAreAlbums(t *testing.T) {
+	ctx := context.Background()
+	music := t.TempDir()
+	mix := filepath.Join(music, "Winter Mix")
+	writeMP3(t, filepath.Join(mix, "b.mp3"), song("Snow", "Singer A", "Album One", "1"))
+	writeMP3(t, filepath.Join(mix, "a.mp3"), song("Ice", "Singer B", "Album Two", "1"))
+	writeMP3(t, filepath.Join(mix, "c.mp3"), song("Sleet", "Singer C", "", "5"))
+	solo := filepath.Join(music, "Solo (2026) [MP3]")
+	writeMP3(t, filepath.Join(solo, "1.mp3"), song("S1", "Solo", "Solo Album", "1"))
+	writeMP3(t, filepath.Join(solo, "2.mp3"), song("S2", "Solo", "Solo Album", "2"))
+	writeMP3(t, filepath.Join(solo, "3.mp3"), song("S3", "Solo feat. Guest", "Solo Album", "3"))
+	writeMP3(t, filepath.Join(music, "loose1.mp3"), song("L1", "Loner", "Loose Album", "1"))
+	writeMP3(t, filepath.Join(music, "loose2.mp3"), song("L2", "Loner", "Loose Album", "2"))
+	l := newLib(t)
+	l.AddFolder(music)
+	l.Scan(ctx, nil)
+
+	albums, err := l.Albums(ctx, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]int{}
+	for _, a := range albums {
+		got[a.Artist+" / "+a.Title] = a.Tracks
+	}
+	want := map[string]int{
+		VariousArtists + " / Winter Mix": 3,
+		"Solo / Solo Album":              3,
+		"Loner / Loose Album":            2,
+	}
+	if len(albums) != len(want) {
+		t.Fatalf("albums %v, want %v", got, want)
+	}
+	for k, n := range want {
+		if got[k] != n {
+			t.Errorf("%s: %d tracks, want %d (all: %v)", k, got[k], n, got)
+		}
+	}
+
+	tr, _ := l.AlbumTracks(ctx, VariousArtists, "winter mix")
+	var titles []string
+	for _, x := range tr {
+		titles = append(titles, x.Title)
+	}
+	if strings.Join(titles, ",") != "Ice,Snow,Sleet" {
+		t.Errorf("Winter Mix in order %v, want by file name", titles)
+	}
+	if a, _ := l.Albums(ctx, "Singer B"); len(a) != 1 || a[0].Title != "Winter Mix" {
+		t.Errorf("Singer B's albums: %+v", a)
 	}
 }
