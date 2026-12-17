@@ -43,6 +43,9 @@ type Player struct {
 	pos     float64
 	lastPos time.Time
 	done    chan struct{}
+
+	gainMu sync.Mutex
+	gain   float64 // dB, as last set by SetGain
 }
 
 // Property observation IDs.
@@ -169,6 +172,27 @@ func (p *Player) Seek(seconds float64) error {
 func (p *Player) SetVolume(v float64) error {
 	v = max(0, min(100, v))
 	return p.m.SetPropertyString("volume", strconv.FormatFloat(v, 'f', 1, 64))
+}
+
+// SetGain sets an extra volume adjustment in dB for what plays, on top of
+// ReplayGain and the volume. It is an audio filter, so the volume slider
+// still reads the same; an unchanged value leaves the filter chain alone.
+func (p *Player) SetGain(db float64) error {
+	db = max(-12, min(12, db))
+	p.gainMu.Lock()
+	defer p.gainMu.Unlock()
+	if db == p.gain {
+		return nil
+	}
+	af := ""
+	if db != 0 {
+		af = "@kgain:lavfi=[volume=" + strconv.FormatFloat(db, 'f', 1, 64) + "dB]"
+	}
+	if err := p.m.SetPropertyString("af", af); err != nil {
+		return fmt.Errorf("mpv af=%s: %w", af, err)
+	}
+	p.gain = db
+	return nil
 }
 
 // SetSpeed sets the playback speed (0.25–4). mpv's default scaletempo2

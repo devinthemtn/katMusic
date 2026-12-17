@@ -3,6 +3,7 @@ import { PlayerService, UIService } from "../../bindings/katmusic/services";
 import { call, inBook, player } from "./player.svelte";
 import { menu } from "./contextMenu.svelte";
 import { dialog } from "./playlists.svelte";
+import { details } from "./details.svelte";
 
 export const help = $state({ open: false });
 
@@ -35,6 +36,7 @@ export const shortcutGroups: { title: string; keys: [string, string][] }[] = [
       ["Click, Shift / Ctrl click", "Select tracks"],
       [`${mod} A`, "Select all"],
       ["Enter / double-click", "Play"],
+      ["☆ on a row", "Add to favorites"],
       ["Delete", "Remove (queue and playlists)"],
       ["Esc", "Clear the selection"],
     ],
@@ -48,7 +50,7 @@ function typing(t: EventTarget | null): boolean {
 
 /** Window keydown handler for the full view. */
 export function onShortcut(e: KeyboardEvent) {
-  if (e.defaultPrevented || menu.open || dialog.current) return;
+  if (e.defaultPrevented || menu.open || dialog.current || details.path) return;
   if (help.open) {
     if (e.key === "Escape" || e.key === "F1" || e.key === "?") {
       e.preventDefault();

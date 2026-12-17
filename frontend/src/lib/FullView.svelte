@@ -5,6 +5,9 @@
   import PlaylistPicker from "./PlaylistPicker.svelte";
   import ContextMenu from "./ContextMenu.svelte";
   import { startPlaylistSync } from "./playlists.svelte";
+  import { startFavoriteSync } from "./favorites.svelte";
+  import { startGainSync } from "./gain.svelte";
+  import FavoritesView from "./views/FavoritesView.svelte";
   import PlaylistView from "./views/PlaylistView.svelte";
   import Sidebar from "./Sidebar.svelte";
   import TitleBar from "./TitleBar.svelte";
@@ -22,12 +25,15 @@
   import BookView from "./views/BookView.svelte";
   import { startBookSync } from "./books.svelte";
   import HelpDialog from "./HelpDialog.svelte";
+  import TrackDetails from "./TrackDetails.svelte";
   import { onShortcut } from "./shortcuts.svelte";
   import { morph } from "./morph.svelte";
 
   startLibrarySync();
   startBookSync();
   startPlaylistSync();
+  startFavoriteSync();
+  startGainSync();
   const v = $derived(lib.view);
 </script>
 
@@ -42,6 +48,8 @@
         <QueueView />
       {:else if v.kind === "songs"}
         <SongsView />
+      {:else if v.kind === "favorites"}
+        <FavoritesView />
       {:else if v.kind === "artists"}
         <ArtistsView />
       {:else if v.kind === "artist"}
@@ -74,6 +82,7 @@
   <ContextMenu />
   <Dialog />
   <HelpDialog />
+  <TrackDetails />
   <DragGhost />
 </div>
 

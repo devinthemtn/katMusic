@@ -10,6 +10,8 @@
   import { fmtLength, fmtSpeed } from "./bookmath";
   import { sleepMenu, speedMenu } from "./bookMenus";
   import { castLabel, castMenu } from "./castMenu.svelte";
+  import { openDetails } from "./details.svelte";
+  import { canFav, isFav, toggleFav } from "./favorites.svelte";
 
   let artFailed = $state(false);
   const track = $derived(player.now.track);
@@ -40,19 +42,33 @@
 
 <footer class="np">
   <div class="info">
-    {#if track && !artFailed}
-      <img class="art" src={artURL(track.path)} alt="" onerror={() => (artFailed = true)} />
-    {:else}
-      <div class="art placeholder"><Icon name="note" size={26} /></div>
-    {/if}
+    <button class="art-btn" title="Details and tags" disabled={!track || !!bp} onclick={() => openDetails(track?.path)}>
+      {#if track && !artFailed}
+        <img class="art" src={artURL(track.path)} alt="" onerror={() => (artFailed = true)} />
+      {:else}
+        <div class="art placeholder"><Icon name="note" size={26} /></div>
+      {/if}
+    </button>
     <div class="text">
       {#if bp}
         <button class="t link" title="Open the book" onclick={() => go({ kind: "book", id: bp.book.id })}>{title}</button>
+      {:else if track}
+        <button class="t link" title="Details and tags" onclick={() => openDetails(track.path)}>{title}</button>
       {:else}
         <div class="t">{title}</div>
       {/if}
       <div class="a" title={subtitle}>{subtitle}</div>
     </div>
+    {#if track && !bp && (isFav(track.path) || canFav(track.path))}
+      <button
+        class="icon-btn fav"
+        class:on={isFav(track.path)}
+        title={isFav(track.path) ? "Remove from favorites" : "Add to favorites"}
+        onclick={() => toggleFav(track.path)}
+      >
+        <Icon name={isFav(track.path) ? "star" : "starOutline"} size={18} />
+      </button>
+    {/if}
   </div>
 
   <div class="center">
@@ -151,6 +167,24 @@
     object-fit: cover;
     flex: none;
   }
+  .art-btn {
+    flex: none;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+    line-height: 0;
+    transition: filter 0.15s, box-shadow 0.15s;
+  }
+  .art-btn:hover:not(:disabled) {
+    filter: brightness(0.85);
+    box-shadow: 0 0 0 2px var(--accent);
+  }
+  .art-btn:disabled {
+    cursor: default;
+  }
   .placeholder {
     display: grid;
     place-items: center;
@@ -159,6 +193,13 @@
   }
   .text {
     min-width: 0;
+  }
+  .fav {
+    flex: none;
+    margin-left: -4px;
+  }
+  .fav.on {
+    color: var(--accent);
   }
   .t,
   .a {

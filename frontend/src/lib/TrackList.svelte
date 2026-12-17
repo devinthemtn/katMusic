@@ -10,6 +10,8 @@
   import { go } from "./library.svelte";
   import { call } from "./player.svelte";
   import { PlayerService, UIService } from "../../bindings/katmusic/services";
+  import { canFav, isFav, setFav, toggleFav } from "./favorites.svelte";
+  import { fmtGain, gainMenu, gainOf } from "./gain.svelte";
 
   let {
     tracks,
@@ -144,6 +146,21 @@
     if (!inQueue) items.push({ label: "Play next", icon: "playNext", action: () => call(PlayerService.PlayNext(queueTracks())) });
     if (onenqueue) items.push({ label: "Add to queue", icon: "queueAdd", action: () => onenqueue(rows) });
     if (onaddto) items.push({ label: "Add to playlist…", icon: "playlistAdd", action: () => onaddto(rows, { x: e.clientX, y: e.clientY }) });
+    const paths = rows.map((k) => tracks[k].path);
+    const allFav = paths.every(isFav);
+    if (allFav || paths.some(canFav))
+      items.push({
+        label: allFav ? "Remove from favorites" : "Add to favorites",
+        icon: allFav ? "starOutline" : "star",
+        action: () => setFav(paths, !allFav),
+      });
+    const g = one ? gainOf(one.path) : 0;
+    items.push({
+      label: g ? `Volume adjustment (${fmtGain(g)})…` : "Volume adjustment…",
+      icon: "volume",
+      // a second menu where this one was: the first closes when an item is picked
+      action: () => setTimeout(() => gainMenu(e.clientX, e.clientY, paths)),
+    });
     if (one) {
       items.push("separator");
       if (one.artist) items.push({ label: `Go to ${one.artist}`, icon: "artist", action: () => go({ kind: "artist", name: one.albumArtist || one.artist }) });
@@ -234,6 +251,7 @@
         {@render col("title", "Title")}
         {@render col("artist", "Artist")}
         {#if showAlbum}{@render col("album", "Album")}{/if}
+        <span></span>
         {@render col("duration", "Time", "d")}
         <span></span>
       </div>
@@ -281,6 +299,16 @@
         <span class="title" title={t.title}>{t.title}</span>
         <span title={t.artist}>{t.artist}</span>
         {#if showAlbum}<span title={t.album}>{t.album}</span>{/if}
+        <span class="fav">
+          {#if isFav(t.path) || canFav(t.path)}<button
+            class="star"
+            class:on={isFav(t.path)}
+            title={isFav(t.path) ? "Remove from favorites" : "Add to favorites"}
+            onclick={() => toggleFav(t.path)}
+          >
+            <Icon name={isFav(t.path) ? "star" : "starOutline"} size={15} />
+          </button>{/if}
+        </span>
         <span class="d">{t.duration ? fmtTime(t.duration) : ""}</span>
         <span class="act">
           {#if onaddto}
@@ -356,7 +384,7 @@
   }
   .row {
     display: grid;
-    grid-template-columns: 44px minmax(0, 3fr) minmax(0, 2fr) minmax(0, 2fr) 56px 64px;
+    grid-template-columns: 44px minmax(0, 3fr) minmax(0, 2fr) minmax(0, 2fr) 22px 56px 64px;
     align-items: center;
     gap: 10px;
     height: 30px;
@@ -364,14 +392,14 @@
     box-sizing: border-box;
   }
   .noalbum .row {
-    grid-template-columns: 44px minmax(0, 3fr) minmax(0, 2fr) 56px 64px;
+    grid-template-columns: 44px minmax(0, 3fr) minmax(0, 2fr) 22px 56px 64px;
   }
   .reorder .row {
-    grid-template-columns: 16px 36px minmax(0, 3fr) minmax(0, 2fr) minmax(0, 2fr) 56px 64px;
+    grid-template-columns: 16px 36px minmax(0, 3fr) minmax(0, 2fr) minmax(0, 2fr) 22px 56px 64px;
     padding-left: 4px;
   }
   .reorder.noalbum .row {
-    grid-template-columns: 16px 36px minmax(0, 3fr) minmax(0, 2fr) 56px 64px;
+    grid-template-columns: 16px 36px minmax(0, 3fr) minmax(0, 2fr) 22px 56px 64px;
   }
   .handle {
     cursor: grab;
@@ -481,6 +509,29 @@
     padding: 3px;
   }
   .row:hover .act {
+    visibility: visible;
+  }
+  .fav {
+    display: flex;
+    justify-content: center;
+  }
+  .star {
+    display: flex;
+    border: 0;
+    background: none;
+    padding: 2px;
+    color: var(--muted);
+    cursor: pointer;
+    visibility: hidden;
+  }
+  .star:hover {
+    color: var(--text);
+  }
+  .star.on {
+    color: var(--accent);
+    visibility: visible;
+  }
+  .row:hover .star {
     visibility: visible;
   }
 </style>

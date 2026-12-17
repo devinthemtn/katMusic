@@ -110,6 +110,18 @@ var migrations = []string{
 	ALTER TABLE books ADD COLUMN user_title TEXT NOT NULL DEFAULT '';
 	ALTER TABLE books ADD COLUMN user_author TEXT NOT NULL DEFAULT '';
 	UPDATE books SET tag_title = title, tag_author = author;`,
+	// 6: starred songs, by path so a star survives rescans (and a file
+	// leaving and coming back)
+	`CREATE TABLE favorites (
+		path     TEXT PRIMARY KEY,
+		added_at INTEGER NOT NULL DEFAULT (unixepoch())
+	);`,
+	// 7: per-song volume adjustments in dB, by path like favorites. Songs
+	// played at normal volume have no row.
+	`CREATE TABLE track_gain (
+		path TEXT PRIMARY KEY,
+		gain REAL NOT NULL
+	);`,
 }
 
 // Open opens (creating if needed) the library database at path and migrates it.

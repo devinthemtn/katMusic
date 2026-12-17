@@ -259,3 +259,29 @@ func TestHasNextShuffled(t *testing.T) {
 		t.Error("hasNext at the end of the play order")
 	}
 }
+
+func TestRetag(t *testing.T) {
+	q := New()
+	ts := tracks(3)
+	ts[2].Path = ts[0].Path // the same file twice
+	ts[0].Duration = 42
+	q.Set(ts, 0)
+	if !q.Retag(Track{Path: ts[0].Path, Title: "New", Artist: "A", Album: "B"}) {
+		t.Fatal("Retag found nothing")
+	}
+	snap := q.Snapshot()
+	for _, i := range []int{0, 2} {
+		if tr := snap.Tracks[i]; tr.Title != "New" || tr.Artist != "A" || tr.Album != "B" {
+			t.Errorf("track %d = %+v", i, tr)
+		}
+	}
+	if snap.Tracks[0].Duration != 42 {
+		t.Error("Retag changed the duration")
+	}
+	if snap.Tracks[1].Title != "" {
+		t.Error("Retag touched another track")
+	}
+	if q.Retag(Track{Path: "/elsewhere.mp3"}) {
+		t.Error("Retag matched a missing path")
+	}
+}

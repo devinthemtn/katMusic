@@ -5,12 +5,14 @@ import * as BookService from "./bookservice.js";
 import * as LibraryService from "./libraryservice.js";
 import * as PlayerService from "./playerservice.js";
 import * as PlaylistService from "./playlistservice.js";
+import * as TagService from "./tagservice.js";
 import * as UIService from "./uiservice.js";
 export {
     BookService,
     LibraryService,
     PlayerService,
     PlaylistService,
+    TagService,
     UIService
 };
 

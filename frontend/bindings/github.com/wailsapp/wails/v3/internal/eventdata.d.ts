@@ -22,6 +22,8 @@ declare module "@wailsio/runtime" {
             "books:progress": services$0.BookProgressEvent;
             "books:scan": library$0.Progress;
             "cast:state": services$0.CastState;
+            "favorites:changed": void;
+            "gains:changed": void;
             "library:changed": void;
             "library:scan": library$0.Progress;
             "player:error": string;

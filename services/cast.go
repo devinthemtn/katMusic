@@ -30,9 +30,28 @@ type CastState struct {
 // it (queue, books, sleep timer, media keys) works the same either way.
 type output struct {
 	local *player.Player
+	// gainFor gives a file's volume adjustment in dB (nil: none). Only the
+	// local player applies it; a cast device has no per-track gain.
+	gainFor func(path string) float64
 
 	mu     sync.RWMutex
 	remote *cast.Engine
+}
+
+// localLoad loads path on the local player with its volume adjustment.
+func (o *output) localLoad(path string, start float64) error {
+	o.applyGain(path)
+	return o.local.Load(path, start)
+}
+
+// applyGain sets the local player's volume adjustment to path's.
+func (o *output) applyGain(path string) {
+	if o.gainFor == nil {
+		return
+	}
+	if err := o.local.SetGain(o.gainFor(path)); err != nil {
+		slog.Warn("volume adjustment", "err", err)
+	}
 }
 
 func (o *output) cur() player.Engine {
@@ -89,16 +108,21 @@ func (o *output) gate(cb player.Callbacks) player.Callbacks {
 	}
 }
 
-func (o *output) Load(path string, start float64) error { return o.cur().Load(path, start) }
-func (o *output) Stop() error                           { return o.cur().Stop() }
-func (o *output) SetPaused(p bool) error                { return o.cur().SetPaused(p) }
-func (o *output) TogglePause() error                    { return o.cur().TogglePause() }
-func (o *output) Seek(seconds float64) error            { return o.cur().Seek(seconds) }
-func (o *output) SetVolume(v float64) error             { return o.cur().SetVolume(v) }
-func (o *output) SetSpeed(v float64) error              { return o.cur().SetSpeed(v) }
-func (o *output) SetMuted(m bool) error                 { return o.cur().SetMuted(m) }
-func (o *output) Status() player.Status                 { return o.cur().Status() }
-func (o *output) Position() float64                     { return o.cur().Position() }
+func (o *output) Load(path string, start float64) error {
+	if e := o.casting(); e != nil {
+		return e.Load(path, start)
+	}
+	return o.localLoad(path, start)
+}
+func (o *output) Stop() error                { return o.cur().Stop() }
+func (o *output) SetPaused(p bool) error     { return o.cur().SetPaused(p) }
+func (o *output) TogglePause() error         { return o.cur().TogglePause() }
+func (o *output) Seek(seconds float64) error { return o.cur().Seek(seconds) }
+func (o *output) SetVolume(v float64) error  { return o.cur().SetVolume(v) }
+func (o *output) SetSpeed(v float64) error   { return o.cur().SetSpeed(v) }
+func (o *output) SetMuted(m bool) error      { return o.cur().SetMuted(m) }
+func (o *output) Status() player.Status      { return o.cur().Status() }
+func (o *output) Position() float64          { return o.cur().Position() }
 
 // Close stops casting, if casting, and shuts the local player down.
 func (o *output) Close() {
@@ -273,7 +297,7 @@ func (s *PlayerService) backToLocal(e *cast.Engine, pause bool) {
 	local.SetPaused(st.Paused || pause)
 	local.SetSpeed(st.Speed)
 	if !st.Idle && st.Path != "" {
-		if err := local.Load(st.Path, pos); err != nil {
+		if err := s.out.localLoad(st.Path, pos); err != nil {
 			slog.Warn("resuming locally", "err", err)
 		}
 		return

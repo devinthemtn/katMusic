@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { backdrop } from "./backdrop";
   import { Browser } from "@wailsio/runtime";
   import { UIService } from "../../bindings/katmusic/services";
   import type { About } from "../../bindings/katmusic/services/models";
@@ -32,8 +33,8 @@
 
 {#if help.open}
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-  <div class="backdrop" onclick={() => (help.open = false)}>
-    <div class="box" role="dialog" aria-modal="true" aria-label="About katMusic" tabindex="-1" bind:this={box} onclick={(e) => e.stopPropagation()}>
+  <div class="backdrop" use:backdrop={() => (help.open = false)}>
+    <div class="box" role="dialog" aria-modal="true" aria-label="About katMusic" tabindex="-1" bind:this={box}>
       <header>
         <img src={appIcon} alt="" />
         <div>

@@ -10,6 +10,7 @@ import { call } from "./player.svelte";
 export type View =
   | { kind: "queue" }
   | { kind: "songs" }
+  | { kind: "favorites" }
   | { kind: "artists" }
   | { kind: "artist"; name: string }
   | { kind: "albums" }

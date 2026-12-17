@@ -48,6 +48,7 @@ type PlayerService struct {
 
 	// OnDuration, if set, is told each track's length once mpv knows it.
 	OnDuration func(path string, d float64)
+	gainFor    func(path string) float64 // see SetGainSource
 	observers  []PlayerObserver
 	lastDur    string // path whose duration was last reported
 	books      BookController
@@ -94,6 +95,53 @@ func AttachBooks(s *PlayerService, b *BookService) {
 	s.observers = append(s.observers, h)
 }
 
+// SetGainSource tells the player where each file's volume adjustment (dB)
+// comes from. Call before the app runs. (A function, so it isn't bound to
+// the frontend.)
+func SetGainSource(s *PlayerService, f func(path string) float64) { s.gainFor = f }
+
+// GainChanged re-applies the volume adjustment if the file playing locally
+// is one of paths, or whatever plays when paths is nil (the adjustments
+// became readable). (A function, so it isn't bound to the frontend.)
+func GainChanged(s *PlayerService, paths []string) {
+	if s.out == nil {
+		return
+	}
+	cur := s.out.local.Status().Path
+	if cur == "" {
+		return
+	}
+	if paths == nil || slices.Contains(paths, cur) {
+		s.out.applyGain(cur)
+	}
+}
+
+// RetagQueue refreshes the queue entries for path from its tags, after they
+// were edited, and tells both windows. A book's entries are left alone: their
+// titles are chapter titles. (A function, so it isn't bound to the frontend.)
+//
+// If path is playing here, it is reloaded where it was: the tag write may
+// have moved the audio inside the file under mpv. The reload also makes mpv
+// report a fresh status, from its own event goroutine, with the new tags.
+func RetagQueue(s *PlayerService, path string) {
+	if s.context() != "" {
+		return
+	}
+	if s.q.Retag(meta.Track(path)) {
+		s.queueChanged()
+	}
+	if s.out == nil || s.out.casting() != nil {
+		return
+	}
+	local := s.out.local
+	if st := local.Status(); st.Idle || st.Path != path {
+		return
+	}
+	if err := s.out.localLoad(path, local.Position()); err != nil {
+		slog.Warn("reloading after a tag edit", "path", path, "err", err)
+	}
+}
+
 // NewPlayerService creates the service. mpv starts in ServiceStartup.
 func NewPlayerService(cfg *config.Store) *PlayerService {
 	return &PlayerService{cfg: cfg, q: queue.New()}
@@ -130,7 +178,7 @@ func (s *PlayerService) ServiceStartup(ctx context.Context, _ application.Servic
 			go s.skipBroken()
 		},
 	}
-	s.out = &output{}
+	s.out = &output{gainFor: s.gainFor}
 	local, err := player.New(s.out.gate(cb))
 	if err != nil {
 		return err

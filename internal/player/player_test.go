@@ -3,9 +3,53 @@ package player
 import (
 	"math"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
+
+// The volume adjustment filter must be accepted by libmpv while a file
+// plays, and keep it playing. Silent output: runs in CI.
+func TestSetGain(t *testing.T) {
+	errs := make(chan error, 4)
+	p, err := newPlayer(Callbacks{OnError: func(_ string, err error) { errs <- err }}, "null")
+	if err != nil {
+		t.Skipf("libmpv unavailable: %v", err)
+	}
+	defer p.Close()
+	file, err := filepath.Abs(filepath.Join("testdata", "chapters.m4b"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := p.Load(file, 0); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for p.Status().Idle && time.Now().Before(deadline) {
+		time.Sleep(20 * time.Millisecond)
+	}
+	for _, db := range []float64{-6, 3, 3, 0, 6} {
+		if err := p.SetGain(db); err != nil {
+			t.Fatalf("SetGain(%v): %v", db, err)
+		}
+		want := ""
+		if db != 0 {
+			want = "lavfi"
+		}
+		if af := p.stringProperty("af"); (want == "") != (af == "") || (want != "" && !strings.Contains(af, want)) {
+			t.Fatalf("SetGain(%v): af = %q", db, af)
+		}
+	}
+	time.Sleep(300 * time.Millisecond)
+	select {
+	case err := <-errs:
+		t.Fatalf("playback error: %v", err)
+	default:
+	}
+	if p.Status().Idle {
+		t.Fatal("playback stopped")
+	}
+}
 
 // Load with a start offset must work on every libmpv (0.37's loadfile has no
 // index argument). Silent output: runs in CI.

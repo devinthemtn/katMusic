@@ -41,9 +41,12 @@ func main() {
 	uiSvc.MpvVersion = func() string { return services.MpvVersion(playerSvc) }
 	libSvc := services.NewLibraryService(dir)
 	playerSvc.OnDuration = services.RecordDuration(libSvc)
+	services.SetGainSource(playerSvc, services.TrackGain(libSvc))
+	libSvc.OnGain = func(paths []string) { services.GainChanged(playerSvc, paths) }
 	playlistSvc := services.NewPlaylistService(libSvc, playerSvc)
 	bookSvc := services.NewBookService(libSvc, playerSvc)
 	services.AttachBooks(playerSvc, bookSvc)
+	tagSvc := services.NewTagService(libSvc, playerSvc)
 	mediaBridge := services.NewMediaBridge(playerSvc, uiSvc, cacheDir())
 	// Explorer launches katMusic once per selected file: open them together.
 	opener := services.NewOpenBatcher(400*time.Millisecond, func(paths []string) {
@@ -59,6 +62,7 @@ func main() {
 			application.NewService(libSvc),
 			application.NewService(playlistSvc), // after libSvc: shares its database
 			application.NewService(bookSvc),     // after libSvc, too; stops first and saves the book position
+			application.NewService(tagSvc),
 		},
 		// A second launch (e.g. "Open with" from the file manager) hands its
 		// files to this instance and exits.

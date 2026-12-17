@@ -64,10 +64,31 @@ export function Count(): $CancellablePromise<number> {
 }
 
 /**
+ * FavoritePaths lists the starred paths.
+ */
+export function FavoritePaths(): $CancellablePromise<string[] | null> {
+    return $Call.ByID(1801000807);
+}
+
+/**
+ * Favorites returns the starred songs in the library, newest star first.
+ */
+export function Favorites(): $CancellablePromise<library$0.Track[] | null> {
+    return $Call.ByID(1397807258);
+}
+
+/**
  * Folders lists the library folders.
  */
 export function Folders(): $CancellablePromise<string[] | null> {
     return $Call.ByID(1624144746);
+}
+
+/**
+ * Gains returns the songs' volume adjustments in dB, by path.
+ */
+export function Gains(): $CancellablePromise<{ [_ in string]?: number } | null> {
+    return $Call.ByID(51578487);
 }
 
 /**
@@ -89,6 +110,21 @@ export function Rescan(): $CancellablePromise<void> {
  */
 export function ScanStatus(): $CancellablePromise<library$0.Progress> {
     return $Call.ByID(1666570410);
+}
+
+/**
+ * SetFavorites stars (on) or unstars songs, in one go.
+ */
+export function SetFavorites(paths: string[] | null, on: boolean): $CancellablePromise<void> {
+    return $Call.ByID(985686184, paths, on);
+}
+
+/**
+ * SetGain sets the volume adjustment of songs to db (0: normal). It applies
+ * at once if one of them is playing.
+ */
+export function SetGain(paths: string[] | null, db: number): $CancellablePromise<void> {
+    return $Call.ByID(2801837532, paths, db);
 }
 
 /**

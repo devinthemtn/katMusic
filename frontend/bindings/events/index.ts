@@ -29,6 +29,16 @@ export const BooksScan = "books:scan";
 export const CastState = "cast:state";
 
 /**
+ * Name of the custom event "favorites:changed".
+ */
+export const FavoritesChanged = "favorites:changed";
+
+/**
+ * Name of the custom event "gains:changed".
+ */
+export const GainsChanged = "gains:changed";
+
+/**
  * Name of the custom event "library:changed".
  */
 export const LibraryChanged = "library:changed";

@@ -10,6 +10,7 @@
   const items: { kind: View["kind"]; label: string; icon: IconName; also?: View["kind"][] }[] = [
     { kind: "queue", label: "Now playing", icon: "queue" },
     { kind: "songs", label: "Songs", icon: "songs" },
+    { kind: "favorites", label: "Favorites", icon: "star" },
     { kind: "artists", label: "Artists", icon: "artist", also: ["artist"] },
     { kind: "albums", label: "Albums", icon: "album", also: ["album"] },
     { kind: "books", label: "Audiobooks", icon: "book", also: ["book", "bookfolders"] },

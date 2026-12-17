@@ -307,6 +307,21 @@ func (q *Queue) UpdateDuration(path string, d float64) {
 	}
 }
 
+// Retag updates the title, artist and album of every entry for t.Path (after
+// its tags were edited). It reports whether any entry matched.
+func (q *Queue) Retag(t Track) bool {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	found := false
+	for i := range q.tracks {
+		if q.tracks[i].Path == t.Path {
+			q.tracks[i].Title, q.tracks[i].Artist, q.tracks[i].Album = t.Title, t.Artist, t.Album
+			found = true
+		}
+	}
+	return found
+}
+
 // Snapshot returns a copy of the queue state.
 func (q *Queue) Snapshot() Snapshot {
 	q.mu.Lock()
