@@ -132,6 +132,12 @@ func main() {
 	})
 	services.AttachWindows(uiSvc, mainWin, miniWin)
 
+	// Linux: the saved position can only be checked and applied once the
+	// window is up (on Windows the UIService does it before that).
+	mainWin.OnWindowEvent(events.Common.WindowRuntimeReady, func(*application.WindowEvent) {
+		services.PlaceMain(uiSvc)
+	})
+
 	// Closing the main window quits; the mini bar is hidden, not destroyed,
 	// so it would otherwise keep the app alive.
 	mainWin.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
@@ -179,7 +185,7 @@ func main() {
 
 	if c.StartInMini {
 		app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
-			uiSvc.EnterMini()
+			services.StartInMini(uiSvc)
 		})
 	}
 

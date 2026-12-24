@@ -40,9 +40,11 @@ type UpdateInfo struct {
 	Err       string `json:"err,omitempty"`
 }
 
-// ServiceStartup looks for an update in the background shortly after the
-// app starts, if that's turned on and the last look was a day ago or more.
+// ServiceStartup makes sure the main window opens on a connected display. It
+// also looks for an update in the background shortly after the app starts, if
+// that's turned on and the last look was a day ago or more.
 func (u *UIService) ServiceStartup(ctx context.Context, _ application.ServiceOptions) error {
+	u.placeMainBeforeShow()
 	go func() {
 		select {
 		case <-ctx.Done():

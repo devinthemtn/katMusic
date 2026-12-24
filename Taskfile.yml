@@ -13,7 +13,7 @@ vars:
   # builds need no mpv headers. Wails itself still uses cgo on Linux.
   EXTRA_TAGS: '{{.EXTRA_TAGS | default "nocgo"}}'
   # Release version for packages and installers (CI passes the git tag).
-  VERSION: '{{.VERSION | default "0.7.0"}}'
+  VERSION: '{{.VERSION | default "0.7.1"}}'
 
 includes:
   common: ./build/Taskfile.yml

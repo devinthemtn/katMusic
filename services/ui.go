@@ -77,6 +77,9 @@ type UIService struct {
 	// switching is set while a morph animation runs; mode changes are
 	// ignored until it ends.
 	switching bool
+	// startMain is the main window's saved bounds until PlaceMain applies
+	// them (Linux only); nil after that.
+	startMain *application.Rect
 
 	// update is the last update check's result; releasesURL is where it
 	// looks (a test server in tests).
@@ -109,7 +112,11 @@ func (u *UIService) About() About {
 
 // NewUIService creates the service; call AttachWindows once the windows exist.
 func NewUIService(cfg *config.Store) *UIService {
-	return &UIService{cfg: cfg, mode: "full"}
+	u := &UIService{cfg: cfg, mode: "full"}
+	if r := cfg.Get().MainWindow; r.Valid() && runtime.GOOS == "linux" && !nativeWayland() {
+		u.startMain = &application.Rect{X: r.X, Y: r.Y, Width: r.W, Height: r.H}
+	}
+	return u
 }
 
 // AttachWindows gives the service its two windows. It is a function, not a
@@ -148,10 +155,13 @@ func (u *UIService) EnterMini() {
 		u.mu.Unlock()
 		return
 	}
-	u.saveMainLocked()
-	u.placeMiniLocked()
+	placed := u.placeMainLocked()
+	if placed == nil {
+		u.saveMainLocked()
+	}
+	at := u.placeMiniLocked()
 	if !u.canMorphLocked() {
-		u.mini.Show()
+		u.showMiniLocked(at)
 		u.main.Hide()
 		u.setModeLocked("mini")
 		u.mu.Unlock()
@@ -159,6 +169,13 @@ func (u *UIService) EnterMini() {
 	}
 	u.switching = true
 	from, to := u.main.Bounds(), u.mini.Bounds()
+	if placed != nil {
+		from = *placed
+	}
+	to.X, to.Y = at.X, at.Y // a bar that was never shown has no bounds on Linux
+	if to.Width <= 0 || to.Height <= 0 {
+		to.Width, to.Height = at.Width, at.Height
+	}
 	u.mu.Unlock()
 
 	// fade the content out, shrink the main window onto the mini bar's spot,
@@ -170,7 +187,7 @@ func (u *UIService) EnterMini() {
 	animateBounds(u.main, from, to, morphTime)
 
 	u.mu.Lock()
-	u.mini.Show()
+	u.showMiniLocked(at)
 	u.main.Hide()
 	u.main.SetBounds(from)
 	u.main.SetMinSize(MainMinWidth, MainMinHeight)
@@ -189,9 +206,19 @@ func (u *UIService) ExitMini() {
 		return
 	}
 	u.saveMiniLocked()
+	// X11 doesn't keep a hidden window's bounds, so use the saved ones there
+	var restore *application.Rect
+	if r := u.cfg.Get().MainWindow; runtime.GOOS == "linux" && !nativeWayland() && r.Valid() &&
+		!u.main.IsMaximised() && !u.main.IsMinimised() && !u.main.IsFullscreen() {
+		at, _ := placeOnScreen(u.main, application.Rect{X: r.X, Y: r.Y, Width: r.W, Height: r.H}, mainMinSize)
+		restore = &at
+	}
 	if !u.canMorphLocked() {
 		u.mini.Hide()
 		u.main.Show()
+		if restore != nil {
+			u.settleLocked(u.main, "full", *restore)
+		}
 		u.main.Focus()
 		u.setModeLocked("full")
 		u.mu.Unlock()
@@ -201,6 +228,9 @@ func (u *UIService) ExitMini() {
 	from, to := u.mini.Bounds(), u.main.Bounds()
 	if r := u.cfg.Get().MainWindow; to.Width <= 0 && r.Valid() {
 		to = application.Rect{X: r.X, Y: r.Y, Width: r.W, Height: r.H}
+	}
+	if restore != nil {
+		to = *restore
 	}
 	u.mu.Unlock()
 
@@ -219,23 +249,79 @@ func (u *UIService) ExitMini() {
 	u.main.Focus()
 	u.switching = false
 	u.setModeLocked("full")
+	if restore != nil {
+		u.settleLocked(u.main, "full", *restore)
+	}
 	u.mu.Unlock()
 	morph("main", true, false)
 	morph("mini", true, true)
 }
 
-// placeMiniLocked moves the (hidden) mini bar to where it should appear.
-func (u *UIService) placeMiniLocked() {
+// placeMiniLocked moves the (hidden) mini bar to where it should appear, or to
+// the middle of the current display if that is off-screen, and returns its
+// bounds there.
+func (u *UIService) placeMiniLocked() application.Rect {
 	c := u.cfg.Get()
+	at := application.Rect{Width: MiniWidth, Height: MiniHeight}
 	if c.MiniWindow.Valid() {
-		u.mini.SetPosition(c.MiniWindow.X, c.MiniWindow.Y)
+		at.X, at.Y = c.MiniWindow.X, c.MiniWindow.Y
 	} else {
 		// first time: put it near where the main window's title bar was
 		x, y := u.main.Position()
 		w, _ := u.main.Size()
-		u.mini.SetPosition(x+max(0, w-MiniWidth-160), y)
+		at.X, at.Y = x+max(0, w-MiniWidth-160), y
 	}
+	at, _ = placeOnScreen(u.mini, at, at.Size())
+	u.mini.SetPosition(at.X, at.Y)
 	u.mini.SetAlwaysOnTop(c.MiniOnTop)
+	return at
+}
+
+// showMiniLocked shows the mini bar at the place placeMiniLocked chose.
+func (u *UIService) showMiniLocked(at application.Rect) {
+	u.mini.Show()
+	if runtime.GOOS != "linux" || nativeWayland() {
+		return
+	}
+	u.settleLocked(u.mini, "mini", at)
+}
+
+// settleLocked puts a window that was just shown on X11 where it belongs.
+// GTK can't move a window that was never shown, and the window manager may
+// pick its own place or size for it a moment after Show. So watch it briefly,
+// and stop once a correction has held (after that, moves are the user's).
+func (u *UIService) settleLocked(w *application.WebviewWindow, mode string, at application.Rect) {
+	const (
+		step  = 50 * time.Millisecond
+		watch = 2 * time.Second
+		held  = 300 * time.Millisecond
+	)
+	w.SetPosition(at.X, at.Y)
+	go func() {
+		start := time.Now()
+		var corrected time.Time
+		for time.Since(start) < watch {
+			time.Sleep(step)
+			u.mu.Lock()
+			if u.mode != mode || u.switching || w.IsMaximised() || w.IsMinimised() || w.IsFullscreen() {
+				u.mu.Unlock()
+				return
+			}
+			b := w.Bounds()
+			if b.Size() != at.Size() {
+				w.SetSize(at.Width, at.Height)
+			}
+			if b.X != at.X || b.Y != at.Y {
+				w.SetPosition(at.X, at.Y)
+			}
+			u.mu.Unlock()
+			if b != at {
+				corrected = time.Now()
+			} else if !corrected.IsZero() && time.Since(corrected) > held {
+				return
+			}
+		}
+	}()
 }
 
 func (u *UIService) setModeLocked(mode string) {
@@ -362,6 +448,9 @@ func (u *UIService) SaveGeometry() {
 }
 
 func (u *UIService) saveMainLocked() {
+	if u.startMain != nil {
+		return // not at its saved position yet
+	}
 	if u.main.IsMaximised() || u.main.IsMinimised() {
 		return
 	}
